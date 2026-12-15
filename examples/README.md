@@ -5,10 +5,23 @@ Run these from the root of the checkout with Node 22.18+ or Node 24.
 ```sh
 npm ci
 npm run build
-npm run cases -- robotics
+node examples/flyers.ts
 ```
 
+## Start small
+
+| Run this | What to look for |
+| --- | --- |
+| [`node examples/flyers.ts`](flyers.ts) | Both shops charge $9 for 50 flyers. At 51, the press saves 12¢. |
+| [`node examples/walk-or-bus.ts`](walk-or-bus.ts) | Wait seven minutes and the bus saves you a minute. At eight, you might as well walk. |
+| [`node examples/groceries.ts`](groceries.ts) | Try the free delivery cutoff with $45.99 and $46 in the cart. |
+| [`node examples/rail-pass.ts`](rail-pass.ts) | The discount card pays for itself after 12 rides. An unlimited pass first wins at 33. |
+
+[The getting started guide](../docs/README.md) works through the bus and coffee examples.
+
 ## The shuttle
+
+Run `npm run cases -- robotics`.
 
 [robot-shuttle.mjs](robot-shuttle.mjs) reads the times we got from Isaac Lab and MuJoCo. The line to look for in the output is `47–48 → 90`. If you tried the shuttle with 45 heavy jobs and again with 50, you'd miss that setting altogether.
 
@@ -21,6 +34,17 @@ The robotics command also runs two short examples with made-up travel times and 
 - [robot-picking.ts](robot-picking.ts) sends a tote to packing. Try extending the lift wait by a second. Whether the robot should switch aisles depends on how busy the crossing is.
 - [robot-inspection.ts](robot-inspection.ts) books the robot's usual dock for another crew. The planner still returns row 2. Print the dock address before and after the booking.
 
+## Sensor and camera data
+
+Run `npm run cases -- hardware`. You don't need any of the devices to run these examples.
+
+| File | What it checks |
+| --- | --- |
+| [imu-fifo.ts](imu-fifo.ts) | [How many packets fit](../docs/imu.md) when the oldest reading can be 840 µs old |
+| [can-telemetry.ts](can-telemetry.ts) | [Why seven readings then three](../docs/can.md) beats filling the first CAN FD frame |
+| [gb10-depth.mjs](gb10-depth.mjs) | [Which CPU and GPU choices held up](../docs/gb10.md) in a second run on a GB10 |
+| [firmware-header.mjs](firmware-header.mjs) | [How to put the sensor schedule in firmware](../docs/firmware.md) |
+
 ## A few files worth opening
 
 If you want a small example of `compile`, start with [rail-pass.ts](rail-pass.ts). It's a `reduce` over three fares. The rider entered 18 trips. The program can tell you when to buy an unlimited pass without changing the trip count on the quote.
@@ -31,11 +55,12 @@ To see a fallback, run [storage.ts](storage.ts) with `node examples/storage.ts`.
 
 ## Run a set of examples
 
-`npm run cases` runs twelve programs that check their answers a second way. The [worked calculations](../docs/applications.md) include the assumptions and the checks.
+`npm run cases` runs 16 programs. The [worked calculations](../docs/applications.md) include the assumptions and the checks.
 
 | Command | Files |
 | --- | --- |
-| `npm run cases -- robotics` | The four programs above |
+| `npm run cases -- robotics` | The shuttle and warehouse programs |
+| `npm run cases -- hardware` | Wrist sensor, CAN FD, GB10 and the C header |
 | `npm run cases -- web` | [Indexing a catalog](search-index.ts) and [sending inventory changes](dashboard-refresh.ts) |
 | `npm run cases -- biology` | [Reviewing penguin records](penguin-review.mjs) and [choosing two bird survey sites](bird-survey.ts) |
 | `npm run cases -- simulations` | [Spacing checkpoints](simulation-checkpoints.ts) and [scheduling a parcel pickup](simulation-events.ts) |
@@ -57,4 +82,4 @@ Run a file directly, for example `node examples/compression.mjs README.md`. That
 | Prices near a cutoff | [Rounding a 30-cent bill](exact-money.ts), [free grocery delivery](groceries.ts), [reserved cloud hours](cloud-hours.ts) |
 | A tie | [Walk or wait for the bus](walk-or-bus.ts) |
 
-`npm run examples` runs all 34. Several scripts assert specific outcomes, so if you change the inputs, check the assertions too.
+`npm run examples` runs all 39. Several scripts assert specific outcomes, so if you change the inputs, check the assertions too.

@@ -87,4 +87,6 @@ Use plain fields like `pass.fee` and safe integer literals. Local `const` bindin
 
 Keep the scoring arrow inside the selector as above. External helpers, dynamic property names and calls such as `Math.ceil` cause fallback. The parser caps source length at 65,536 UTF-16 code units and the expanded score at 1,024 nodes.
 
+If the input range is small, you can ask [`compileDiscrete`](discrete.md) to run the score at every integer, including functions that use `Math.ceil`.
+
 Keep logging and other side effects outside the selector. A cache hit skips the call entirely. Use trusted, pure functions and immutable rows throughout.

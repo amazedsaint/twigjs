@@ -1,12 +1,16 @@
 {
   "name": "@twigjs/decision",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Find the exact input changes that switch the winner of a TypeScript ranking function.",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./hardware": {
+      "types": "./dist/hardware.d.ts",
+      "import": "./dist/hardware.js"
     }
   },
   "main": "./dist/index.js",

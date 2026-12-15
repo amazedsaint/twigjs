@@ -1,6 +1,10 @@
 # Notes on the examples
 
-These are the calculations behind `npm run cases`. The [example index](../examples/README.md) lists the individual commands. The shuttle timings come from physics simulations and the penguin measurements come from field records. We made up the other inputs so you can check the arithmetic by hand.
+These are the calculations behind `npm run cases`. The [example index](../examples/README.md) lists the individual commands. We used physics simulations for the shuttle, field records for the penguins and a DGX Spark for the depth frames. The other examples use illustrative inputs so you can check the arithmetic by hand.
+
+## Hardware
+
+Run `npm run cases -- hardware` to replay the [CPU and GPU timings](gb10.md) and print the [wrist sensor schedule](imu.md). The [CAN FD example](can.md) tries every way to split a batch of ten readings. The [firmware example](firmware.md) prints a complete C header.
 
 ## Robotics
 

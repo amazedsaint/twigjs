@@ -67,7 +67,7 @@ Intersect the half-lines with the domain. A winner can occupy only one contiguou
 
 One scan per switch costs $O(kh)$ for $k$ bids and $h$ winning intervals. That works well when only a few bids win. If every bid wins somewhere, the work grows quadratically.
 
-TwigJS 0.3 limits that first pass to $\max(8,\lceil\log_2 k\rceil)$ scans. Only smaller slopes can take over to the right, so the builder sorts the remaining eligible lines by decreasing slope. For equal slopes, keep the lowest intercept and break ties by row order. Compare each new line with the last one on the provisional schedule. If the new line wins by the time the last one would start, discard that last entry and try again. Each new entry can be pushed and popped at most once. The already verified prefix stays intact.
+TwigJS limits that first pass to $\max(8,\lceil\log_2 k\rceil)$ scans. Only smaller slopes can take over to the right, so the builder sorts the remaining eligible lines by decreasing slope. For equal slopes, keep the lowest intercept and break ties by row order. Compare each new line with the last one on the provisional schedule. If the new line wins by the time the last one would start, discard that last entry and try again. Each new entry can be pushed and popped at most once. The already verified prefix stays intact.
 
 With an $O(k\log k)$ sort, the worst case is $O(k\log k)$ work and $O(k)$ memory. An option that wins a tie at just one integer still gets its own interval. [See the stress test](../BENCHMARKS.md).
 

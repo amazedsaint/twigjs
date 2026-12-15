@@ -263,3 +263,6 @@ export function compileScore<R>(score:(row:R,rate:number)=>number,groups:Data<R>
 
 export {compileVector} from './vector.js';
 export type {VectorDecision, VectorExplanation, VectorStability} from './vector.js';
+
+export { compileDiscrete } from './discrete.js';
+export type { DiscreteInterval, DiscreteDecision } from './discrete.js';

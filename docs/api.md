@@ -1,16 +1,19 @@
 # TwigJS API
 
-Import from `@twigjs/decision`. Each call below returns a handle with its own current input. Keep the handle for as long as you need the comparison. If two downloads can change size independently, give them separate handles.
+New here? Start with [walking or taking the bus](README.md) for the terminology. Run `npm ci` and `npm run build` from the checkout before trying the snippets. The TypeScript blocks on this page run in order in one file.
+
+Import from `@twigjs/decision`. The first three calls return an object with its own current input. Keep the handle for as long as you need the comparison. If two downloads can change size independently, give them separate handles. For a table of all answers, `compileDiscrete` takes the input at lookup time.
 
 | Entry point | Function you supply | Result |
 | --- | --- | --- |
 | `compile(selector, groups, rate, options?)` | `(rows, rate) => index` | `Decision<R>` |
 | `compileScore(score, groups, rate, options?)` | `(row, rate) => number` | `Decision<R>` |
 | `compileVector(score, rows, inputs, options)` | `(row, inputs) => number` | `VectorDecision<R, P>` |
+| [`compileDiscrete(score, rows, domain, options?)`](#small-integer-tables) | `(row, input) => number` or `null` | `DiscreteDecision<R>` |
 
-Use `compile` if you already have a loop or reduction that picks a row. It must return a valid zero-based index. See [the thumbnail worker](../examples/gpu-batch.ts). For either scoring API, the lowest score wins by default. Pass `kind: 'max'` to pick the highest score. The first row wins a tie.
+Use `compile` if you already have a loop or reduction that picks a row. It must return a valid zero-based index. See [the thumbnail worker](../examples/gpu-batch.ts). For the scoring APIs, the lowest score wins by default. Pass `kind: 'max'` to pick the highest score. The first row wins a tie.
 
-`winner` returns an array index. After `replace`, look up that index in the new array. In the [inspection planner](../examples/robot-inspection.ts) the winning index is 2 before and after a booking. The dock moves from 80 m to 120 m.
+`winner` returns an array index, or `null` for a discrete input with no eligible rows. After `replace`, look up that index in the new array. In the [inspection planner](../examples/robot-inspection.ts) the winning index is 2 before and after a booking. The dock moves from 80 m to 120 m.
 
 ## One input shared by several lists
 
@@ -150,13 +153,38 @@ The [route example](../examples/robot-picking.ts) checks all 861 pairs by adding
 
 A radius of `Infinity` means the winner holds throughout the declared domain. A null radius means bounds are unavailable. Check before serializing an explanation because `JSON.stringify` writes both values as `null`. [How we compute the bounds](geometry.md)
 
+## Small integer tables
+
+Use `compileDiscrete(score, rows, [lo, hi])` when a [rounded cost](discrete.md) can switch back to an earlier winner. Every pair of row and integer input is evaluated up front. Use a pure function that returns a safe integer, or `null` if that row can't serve that input. An invalid score throws. Pass `{ kind: 'max' }` as a fourth argument to maximize. The first row keeps a tie.
+
+| Method or field | What it gives you |
+| --- | --- |
+| `winner(input)` | Row index or `null` if no row qualifies. An input outside the range or a fractional input throws. |
+| `intervals()` | Fresh inclusive ranges in order, including ranges whose `winner` is `null`. |
+| `copyTable()` | Independent signed array indexed by `input - lo`, with `-1` for no winner. Uses 8 bits per input for up to 128 rows, 16 bits up to 32,768 and 32 bits after that. |
+| `replace(rows)` | Rebuild the whole table with the same score and range. If a build throws, the previous table still works. |
+| `evaluations` | Total number of score calls in successful builds, including replacements. |
+
+The domain endpoints must fit in signed 32-bit integers. The range can contain 1 to 1,000,000 inputs, and each build can make up to 2,000,000 score calls. Copies taken before a replacement keep their old contents.
+
+## Hardware
+
+Import these functions from `@twigjs/decision/hardware`. They perform offline calculations. The caller supplies any measurements.
+
+| Function | Result |
+| --- | --- |
+| [`compileIcm42688p(options)`](imu.md) | `plan(ageUs)` returns the largest burst that fits or `null`. |
+| [`compileMcp2518Fd(config)`](can.md) | `plan(count)` returns a layout and its frame split or `null`. |
+| [`compileGb10Depth(samples, percentile?)`](gb10.md) | `plan(wait?)` returns a path and time in ns. `stability(wait, box)` checks a range of waits. |
+| [`emitC(intervals, name)`](firmware.md) | A C99/C++ header with an integer function. |
+
 ## Data contract
 
 Use dense, nonempty candidate arrays and plain records. TwigJS borrows your rows. Allocate a new object for every changed row and a fresh array for each affected group. In-place edits can leave a stale winner.
 
 Use trusted, synchronous functions with no side effects. A cache hit can skip a call entirely. Avoid getters, proxies, custom array methods and mutable values captured from the surrounding scope. Exceptions from your function reach the caller.
 
-For a score with fixed part $a$ and weights $b_j$, we check this bound at every intermediate step. The limits $L_j$ and $U_j$ come from the declared domain.
+For `compile`, `compileScore` and `compileVector`, given a score with fixed part $a$ and weights $b_j$, we check this bound at every intermediate step. The limits $L_j$ and $U_j$ come from the declared domain.
 
 $$|a| + \sum_j |b_j|\max(1, |L_j|, |U_j|) \le 2^{49}.$$
 

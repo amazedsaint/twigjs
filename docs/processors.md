@@ -28,6 +28,8 @@ console.log(batch.intervals(0))
 
 Sixteen images save exactly enough time to pay for setup. The CPU comes first and keeps the tie. For 17 or more we use the GPU.
 
+For a comparison using real device timings, see [the depth filter on a DGX Spark](gb10.md).
+
 ## A job enters the queue
 
 Adding a photo takes the GPU estimate from 4 ms to 4.05 ms. That calls for `setRate`. A new job ahead of us changes the cost of using the GPU at *every* batch size. That calls for `replace`.

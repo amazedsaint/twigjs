@@ -1,5 +1,7 @@
 # Why PhysX picked 70 and MuJoCo picked 80
 
+Start `npm run play` after [building TwigJS](../README.md#run-the-example). The [shuttle walkthrough](shuttle.md) explains how a gain changes the time it takes the carriage to stop. You can also run `npm run cases -- robotics` to check the recorded runs from the terminal.
+
 There's one order mix in the [shuttle demo](http://127.0.0.1:8080/examples/playground/shuttle.html) where the two simulators disagree. Click **Show the disagreement** and you'll land on it. The controller runs at 480 Hz, the longest move is 600 mm and 46 of the 100 sets are heavy.
 
 Here's what we got when we added up the settling times for the two fastest settings. Smaller is better.

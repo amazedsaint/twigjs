@@ -74,7 +74,7 @@ In `demand` mode TwigJS looks up a group's interval when you read it. With the s
 
 ## Tuning auto mode
 
-The following details describe the [0.3 planner](../src/index.ts). The counters in `stats()` help distinguish expensive table construction from expensive updates.
+The following details describe the [planner](../src/index.ts). The counters in `stats()` help distinguish expensive table construction from expensive updates.
 
 **Per-group cost.** A recognized group remembers its last answer at the same quantity. By default, the sixth cache miss triggers an attempt to build all its intervals. Reading the same quantity six times doesn't count. Use `promoteAfter` to change the threshold. Both `explain(i)` and `intervals(i)` ask for a build immediately, so keep them out of the render loop unless the screen needs that information.
 

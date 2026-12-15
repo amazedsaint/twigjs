@@ -88,7 +88,7 @@ A radio on a fixed schedule gets one 450 µs slot per frame. It can fit eight or
 | 9 | 900 µs | 630 µs | Packed |
 | 13 | 900 µs | 1,080 µs | Raw |
 
-The ninth reading pushes the raw batch into a second slot. At thirteen, both formats take two slots. [The packet example](../examples/packet-batching.ts) uses `Math.ceil` to count them. TwigJS keeps the original calculation and returns null bounds. Guessing a single switch from the results at 8 and 13 would miss every win in between.
+The ninth reading pushes the raw batch into a second slot. At thirteen, both formats take two slots. [The packet example](../examples/packet-batching.ts) uses `Math.ceil` to count them. With `compileScore`, TwigJS keeps the original calculation and returns null bounds. Guessing a single switch from the results at 8 and 13 would miss every win in between. The second half of the script uses [`compileDiscrete`](discrete.md) to check every count against a deadline.
 
 ## A sensor that wakes too late
 

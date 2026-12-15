@@ -1,4 +1,6 @@
 import test from 'node:test'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { runGuide } from './support/run-guide.mjs'
 
@@ -10,7 +12,7 @@ test('the processor guide reproduces the CPU and GPU boundaries', () => {
   ])
 })
 
-test('the README timings come from the default shuttle run', () => {
+test('the shuttle guide timings come from the default shuttle run', () => {
   const checks = `
     const { readFileSync } = await import('node:fs')
     const { readShuttle, aggregate } = await import('./examples/playground/shuttle-model.js')
@@ -25,7 +27,7 @@ test('the README timings come from the default shuttle run', () => {
     assert.equal(rows[fastest(rows, 45)].kd, 70)
     assert.equal(rows[fastest(rows, 50)].kd, 100)
   `
-  assert.deepEqual(runGuide('README.md', checks), [
+  assert.deepEqual(runGuide('docs/shuttle.md', checks), [
     90, [0, 46, 70], [47, 48, 90], [49, 54, 100], [55, 100, 120], 90, [49, 100]
   ])
 })
@@ -41,4 +43,56 @@ test('the robotics guide uses the recorded peaks to limit overshoot', () => {
   assert.deepEqual(runGuide('docs/robotics.md', checks), [
     120, [{ winner: 0, lo: 0, hi: 40 }, { winner: 1, lo: 41, hi: 100 }], 130
   ])
+})
+
+test('the README matches the runnable flyer example at every quantity', () => {
+  const page = readFileSync('README.md', 'utf8')
+  const example = readFileSync('examples/flyers.ts', 'utf8')
+  assert.equal(page.split('```ts\n')[1].split('```')[0], example)
+  const checks = `
+    assert.deepEqual(order.intervals(0), [
+      { lo: 1, hi: 50, winner: 0 }, { lo: 51, hi: 100, winner: 1 }
+    ])
+    for (const setup of [600, 960]) {
+      const revised = [shops[0], { ...shops[1], setup }]
+      order.replace(0, revised)
+      for (let n = 1; n <= 100; n++) {
+        order.setRate(n)
+        assert.equal(order.winner(0), Number(18*n > setup + 6*n))
+      }
+      order.setRate(50)
+      assert.equal(order.explain(0).above.rate, setup === 600 ? 51 : 81)
+    }
+  `
+  assert.deepEqual(runGuide('README.md', checks), ['Local', ['Switch at', 51, 'copies'], ['Press', 906]])
+})
+
+test('the coffee example checks all 10,001 whole-cent subtotals', () => {
+  assert.deepEqual(runGuide('docs/README.md', `
+    assert.equal(cart.evaluations, 20002)
+    for (let n = 0; n <= 10000; n++) {
+      assert.equal(cart.winner(n), Number(n >= 4600 && n < 5000))
+    }
+  `), [[
+    { lo: 0, hi: 4599, winner: 0 },
+    { lo: 4600, hi: 4999, winner: 1 },
+    { lo: 5000, hi: 10000, winner: 0 }
+  ]])
+})
+
+test('guide links resolve and every runnable example has an entry in the index', () => {
+  const pages = ['README.md', 'BENCHMARKS.md', 'examples/README.md', 'examples/isaac/README.md',
+    ...readdirSync('docs').filter(name => name.endsWith('.md')).map(name => 'docs/' + name)]
+  for (const file of pages) {
+    const source = readFileSync(file, 'utf8')
+    for (const [, link] of source.matchAll(/\]\(([^)]+)\)/g)) {
+      if (/^(?:https?:|mailto:|#)/.test(link)) continue
+      const [path] = link.split('#')
+      assert.ok(existsSync(resolve(dirname(file), path)), file + ' links to a missing file ' + path)
+    }
+  }
+  const index = readFileSync('examples/README.md', 'utf8')
+  const scripts = readdirSync('examples').filter(name => /\.(?:ts|mjs)$/.test(name))
+  for (const file of scripts) assert.ok(index.includes('](' + file + ')'), file + ' is missing from the index')
+  assert.ok(index.includes('runs all ' + scripts.length + '.'))
 })

@@ -1,5 +1,46 @@
 # TwigJS benchmarks
 
+## Depth frames on the GB10
+
+For this [depth filter](docs/gb10.md), I'd run the whole batch on a Cortex-X925. Our fastest median at 1080p came from the GPU. The occasional slow frame almost wiped out the savings.
+
+We used one run to pick the quickest median for each resolution. Then we added up the time each chosen path actually took on the next 704 frames. These sums come from [recorded timings](examples/data/gb10-holdout.csv), before paying for any decisions.
+
+| Choice | Total time on the second run |
+| --- | ---: |
+| Always use one Cortex-A725 | 78.470 ms |
+| Always use one Cortex-X925 | 18.257 ms |
+| Always use mapped host memory on the GPU | 40.549 ms |
+| Always copy to the GPU and back | 67.263 ms |
+| Pick by the first run's median at each resolution | 18.231 ms |
+
+That last row saves 26.369 µs over the X925. Now charge for making the decision. With samples already grouped by resolution, building eleven profiles, answering 704 queries and refreshing every profile once took **683.64 µs** with TwigJS. A handwritten table that sorts the timings and saves just the median winner for each shape took **330.02 µs**. Both versions made the same choices. Both cost more than they saved.
+
+If you have to collect the timings, the four paths together took 207.295 ms in the first run and 204.539 ms in the second. Those totals include the filter and any transfers. The second run already contains the selected frames. Don't add their time a second time. The figures exclude process startup, buffer allocation, warmups, generating pixels, pinning threads and checking output. We measured the device work and the TypeScript replay separately.
+
+[Raw replay times](results/v0.4/gb10.json) · [Calibration data](examples/data/gb10-calibration.csv) · [Hardware setup and commands](docs/gb10.md#collect-another-trace)
+
+Run `node bench/gb10.mjs` after building. We used Node 22.23.4 on the Spark. We alternated method order, warmed up for five trials and took the median of 15 trials with eight sessions each. Both methods also read back all refreshed choices. The timer excludes CSV parsing, grouping and comparing outputs.
+
+## Radio batches
+
+[Should a sensor spend time packing its readings?](docs/discrete.md) We tried two formats on one link and then let the sender pick among six links as well. These are **times to choose a format** in microseconds per session on Linux x64. The radio parameters are invented.
+
+| Options | Reads per version | Direct calculation | Handwritten table | `winner` | `copyTable` |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 20 | 0.45 | 2.37 | 9.93 | 10.92 |
+| 2 | 200 | 4.51 | 3.56 | 19.52 | 12.43 |
+| 2 | 10,000 | 536.11 | 80.30 | 855.56 | 97.56 |
+| 12 | 20 | 4.46 | 23.73 | 46.16 | 45.29 |
+| 12 | 200 | 54.80 | 23.27 | 50.59 | 45.66 |
+| 12 | 10,000 | 3,896.31 | 84.25 | 681.73 | 106.28 |
+
+For 20 reads I'd calculate it directly. At 10,000 reads per version with 12 options, copying the TwigJS table cost 106 µs for the session, including all four builds. The handwritten table was still quicker. For just two formats the direct calculation uses the known packet sizes, so it even beat `winner` at 10,000 reads.
+
+A session starts with 96 possible reading counts and a 2,950 µs deadline. We change the packing time three times and replay the same sequence of counts after each edit. The timer covers the initial build, every replacement and all output writes. That's 768 or 4,608 score calls for TwigJS. `copyTable` also pays for four copies. Both table variants use the same read loop. We prepare inputs outside the timer and check every answer against the direct calculation afterward.
+
+[Raw trials](results/v0.4/discrete.json) · [Run the benchmark](bench/discrete.mjs) with `node bench/discrete.mjs`. We ran Node 24.24.0 with type stripping for the SDK build, four warmups and 13 timed trials, rotating method order. The table shows medians.
+
 ## Robot shuttle replay
 
 For the [shuttle](docs/robotics.md) I’d stick with a loop if the only thing the caller wants is the winning index. There are eleven rows and we read each mix once. Even a lookup table barely gets a chance to pay for itself.

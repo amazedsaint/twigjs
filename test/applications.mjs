@@ -5,6 +5,11 @@ import { spawnSync } from 'node:child_process'
 // Each example checks its full input space before printing. Keep a few user-
 // facing results pinned here so a changed fixture prompts a documentation review.
 const cases = {
+  hardware: ['16-byte packets at 840 µs: 4 frames', '20-byte packets at 840 µs: 3 frames',
+    '10 readings: packed 7+3 in 474 µs', '11 readings miss the deadline',
+    '1024x768 changed from x925 to mapped', 'p50 10/11 resolutions kept the same winner',
+    'Fastest on 594/704 individual frames. Always X925: 584', 'p90 11/11 resolutions kept the same winner',
+    'static inline int32_t wrist_frames(int32_t rate)'],
   biology: ['Checked 14399 points', '6 hours, weight 3–12: Reeds + Fen', '5 hours, weight 1–3: Lake + Hill'],
   robotics: ['Both engines agree on 403 of 404 choices.', '367 PhysX choices hold',
     'Its peak sampled overshoot is 34.607 mm.', '10 mm limit: 0–40 heavy sets → 110, 41–100 heavy sets → 120',
