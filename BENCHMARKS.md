@@ -1,8 +1,14 @@
-# TwigJS benchmarks
+# When is TwigJS faster?
+
+If you just need a winner, time a loop first. On the [shuttle](#robot-shuttle-replay) it beat TwigJS even over 404 reads. With [1,024 orders](#starting-from-a-fresh-process) sharing a rate, TwigJS pulled ahead of the loop after enough updates. A handwritten index still won.
+
+These are recorded runs. Compare methods **within a table**. Machines and workloads differ. After [setup](README.md#quick-start), use the command in each section to rerun it with your checkout.
+
+[Hedges](#hedging-a-rate-move) · [GB10](#depth-frames-on-the-gb10) · [Radio](#radio-batches) · [Shuttle](#robot-shuttle-replay) · [Earlier versions](#interval-construction-in-03)
 
 ## Hedging a rate move
 
-In the [Treasury example](docs/quant.md) we price nine positions against 248 observed yield changes. We want a decision at every whole-dollar fee from $0 through $1,500. How much work can we skip by keeping only the corners of the cloud?
+Can we price nine positions against fewer than [248 historical moves](docs/quant.md)? Yes. Verifying the reduced result against every move cost more than we saved.
 
 | Calculation | Median per session |
 | --- | ---: |
@@ -10,13 +16,15 @@ In the [Treasury example](docs/quant.md) we price nine positions against 248 obs
 | Find the hull, use nine moves and read the same answers | 143.26 µs |
 | Same hull method plus full certificate verification | 913.08 µs |
 
-The [benchmark](bench/treasury.mjs) starts with integer shocks already loaded from CSV. Each session prices the positions from scratch, including the integer arithmetic used by `hedgeRows`. The last variant builds a nine-span proof and independently reprices every position against all 248 moves to check it. That extra assurance cost more than the time saved by pruning. We check the output of each batch against a direct scan outside the timer.
+The timer starts with integer shocks in memory. It includes pricing and building a schedule from scratch. The last method also builds a nine-span certificate and reprices all 248 moves. We checked each output against a direct scan outside the timer. Both builders use TwigJS.
 
-[Raw Treasury timings](results/v0.5/treasury.json) · `node bench/treasury.mjs`. Node 24.24.0 on Linux x64 with types stripped during build. Six warmups, 15 rotating trials with 12 sessions per trial. The full method uses the same SDK. Here's how a handwritten implementation did on a separate benchmark.
+`node bench/treasury.mjs` · [Source](bench/treasury.mjs) · [Results](results/v0.5/treasury.json)
+
+Linux x64, Node 24.24.0 with types stripped. Six warmups, then 15 trials of 12 sessions with rotating order.
 
 ## Repricing a changing hedge menu
 
-A synthetic session starts with four or twelve possible trades. We change one row at a time on three occasions. Each of the four versions gets the same number of queries. All numbers below are median **microseconds for the entire session**, including the first build and all repairs.
+Each synthetic session includes the first build and three single-row edits. Each version gets the same number of reads. Times are **median µs per session**. No method generates a certificate here.
 
 | Actions × scenarios | Possible fees | Reads per version | Direct scan | Pairwise | Handwritten sweep | Table | TwigJS single | TwigJS batch |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -26,19 +34,22 @@ A synthetic session starts with four or twelve possible trades. We change one ro
 | 12 × 128 | 101 | 4,096 | 24,774.91 | 2,012.70 | 178.20 | 61.94 | 396.57 | 319.36 |
 | 12 × 128 | 1,000,001 | 4,096 | 24,775.55 | 2,020.39 | 181.67 | unmeasured | 418.11 | 332.04 |
 
-The direct method scans every scenario for its best cost before checking regret. The pairwise method stores the worst differences between pairs of actions and updates only those touched by an edit. The table uses those differences to precompute every answer. We skipped the million-entry table in the last row. The handwritten sweep jumps directly to the next change in the active rival or the winning action.
+For 16 reads per version, updating just the affected pairs was fastest. For 4,096 reads on a small grid, a handwritten table won. We skipped the million-entry table. On that grid the handwritten sweep took about half the batch API’s time.
 
-All these books have a constant fee slope per action. The handwritten methods know that and use 32-bit integer arithmetic where the generated costs fit. The SDK checks the inputs and retains the witnesses needed for explanations. It also handles slopes that differ across scenarios. We timed only decisions here, leaving certificate creation out of all methods.
+- **Direct** finds each scenario’s best price before computing regret.
+- **Pairwise** stores the worst gap for each action pair and repairs affected entries.
+- **Table** precomputes every answer from those gaps.
+- **Sweep** jumps to the next change in the winner or its active comparisons.
 
-For long sessions on a small fee grid, use the table if speed is the only concern. For the wide grid TwigJS beat the scan and the pairwise implementation, but the handwritten sweep took about half the time of the batch API. None of these comparisons show a speed advantage over the fastest specialist.
+The handwritten methods know each action’s fee slope is constant and the generated costs fit 32 bits. TwigJS validates inputs and retains the information needed to explain a choice.
 
-[Raw Arm timings](results/v0.5/regret-arm64.json) · [Source](bench/regret.mjs) · `npm run bench:regret`. Node 22.23.4 on a DGX Spark, Linux arm64. We used four warmups and 12 timed trials with method order rotated. The input trace is seeded. We excluded imports and data generation. Every timed method wrote its choices to a buffer that we compared with direct pricing after timing.
+`npm run bench:regret` · [Source](bench/regret.mjs) · [Results](results/v0.5/regret-arm64.json)
+
+DGX Spark, Linux arm64, Node 22.23.4. Four warmups, 12 rotating trials. We excluded imports and seeded input generation. We timed output writes and checked them afterward.
 
 ## Depth frames on the GB10
 
-For this [depth filter](docs/gb10.md), I'd run the whole batch on a Cortex-X925. Our fastest median at 1080p came from the GPU. The occasional slow frame almost wiped out the savings.
-
-We used one run to pick the quickest median for each resolution. Then we added up the time each chosen path actually took on the next 704 frames. These sums come from [recorded timings](examples/data/gb10-holdout.csv), before paying for any decisions.
+For [this filter](docs/gb10.md), use one Cortex-X925 core. Choosing a path per resolution saved just **26.369 µs** across 704 frames. Even the faster of our two dispatchers cost 330.02 µs.
 
 | Choice | Total time on the second run |
 | --- | ---: |
@@ -48,17 +59,22 @@ We used one run to pick the quickest median for each resolution. Then we added u
 | Always copy to the GPU and back | 67.263 ms |
 | Pick by the first run's median at each resolution | 18.231 ms |
 
-That last row saves 26.369 µs over the X925. Now charge for making the decision. With samples already grouped by resolution, building eleven profiles, answering 704 queries and refreshing every profile once took **683.64 µs** with TwigJS. A handwritten table that sorts the timings and saves just the median winner for each shape took **330.02 µs**. Both versions made the same choices. Both cost more than they saved.
+The table sums [second-run filter times](examples/data/gb10-holdout.csv) before dispatch. Given grouped samples, building 11 profiles, answering 704 queries and refreshing and reading every profile once cost TwigJS 683.64 µs. The handwritten version sorted the times and kept the median winner. Both chose the same paths.
 
-If you have to collect the timings, the four paths together took 207.295 ms in the first run and 204.539 ms in the second. Those totals include the filter and any transfers. The second run already contains the selected frames. Don't add their time a second time. The figures exclude process startup, buffer allocation, warmups, generating pixels, pinning threads and checking output. We measured the device work and the TypeScript replay separately.
+<details>
+<summary>Collection costs and replay method</summary>
 
-[Raw replay times](results/v0.4/gb10.json) · [Calibration data](examples/data/gb10-calibration.csv) · [Hardware setup and commands](docs/gb10.md#collect-another-trace)
+All four paths together took 207.295 ms in [calibration](examples/data/gb10-calibration.csv) and 204.539 ms in the second run, including transfers. The second total already includes the selected frames. We excluded setup, warmups, pixel generation and output checks.
 
-Run `node bench/gb10.mjs` after building. We used Node 22.23.4 on the Spark. We alternated method order, warmed up for five trials and took the median of 15 trials with eight sessions each. Both methods also read back all refreshed choices. The timer excludes CSV parsing, grouping and comparing outputs.
+We timed TypeScript separately on the Spark with Node 22.23.4. Five warmups, then 15 alternating trials of eight sessions. Medians exclude parsing, grouping and output checks.
+
+</details>
+
+`node bench/gb10.mjs` · [Results](results/v0.4/gb10.json) · [Collect new samples](docs/gb10.md#collect-another-trace)
 
 ## Radio batches
 
-[Should a sensor spend time packing its readings?](docs/discrete.md) We tried two formats on one link and then let the sender pick among six links as well. These are **times to choose a format** in microseconds per session on Linux x64. The radio parameters are invented.
+At 20 reads per version, calculate the [packet format](docs/discrete.md) directly. At 10,000 reads, copy the table once per version. A handwritten table was still faster.
 
 | Options | Reads per version | Direct calculation | Handwritten table | `winner` | `copyTable` |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -69,15 +85,15 @@ Run `node bench/gb10.mjs` after building. We used Node 22.23.4 on the Spark. We 
 | 12 | 200 | 54.80 | 23.27 | 50.59 | 45.66 |
 | 12 | 10,000 | 3,896.31 | 84.25 | 681.73 | 106.28 |
 
-For 20 reads I'd calculate it directly. At 10,000 reads per version with 12 options, copying the TwigJS table cost 106 µs for the session, including all four builds. The handwritten table was still quicker. For just two formats the direct calculation uses the known packet sizes, so it even beat `winner` at 10,000 reads.
+These are median µs to choose a format, with simulated radio parameters. The deadline is 2,950 µs. Each of four versions has 96 possible reading counts. We change the packing time between versions. Timing includes construction, all replacements and output writes. `copyTable` pays for four copies. Both tables use the same read loop.
 
-A session starts with 96 possible reading counts and a 2,950 µs deadline. We change the packing time three times and replay the same sequence of counts after each edit. The timer covers the initial build, every replacement and all output writes. That's 768 or 4,608 score calls for TwigJS. `copyTable` also pays for four copies. Both table variants use the same read loop. We prepare inputs outside the timer and check every answer against the direct calculation afterward.
+`node bench/discrete.mjs` · [Source](bench/discrete.mjs) · [Results](results/v0.4/discrete.json)
 
-[Raw trials](results/v0.4/discrete.json) · [Run the benchmark](bench/discrete.mjs) with `node bench/discrete.mjs`. We ran Node 24.24.0 with type stripping for the SDK build, four warmups and 13 timed trials, rotating method order. The table shows medians.
+Linux x64, Node 24.24.0 with types stripped. Four warmups, 13 rotating trials. We prepared inputs before timing and checked answers afterward.
 
 ## Robot shuttle replay
 
-For the [shuttle](docs/robotics.md) I’d stick with a loop if the only thing the caller wants is the winning index. There are eleven rows and we read each mix once. Even a lookup table barely gets a chance to pay for itself.
+Each [shuttle](docs/robotics.md) workload mix gets one read before the next set of timings. A table has little chance to pay for itself.
 
 | Method | Median time per 404 reads |
 | --- | ---: |
@@ -85,32 +101,29 @@ For the [shuttle](docs/robotics.md) I’d stick with a loop if the only thing th
 | Build and read a 101-entry lookup table for each set of timings | 6.57 µs |
 | TwigJS 0.3 with the default planner | 21.63 µs |
 
-Run `node bench/shuttle.mjs` after building. Each session visits all 101 mixes in order on four sets of Isaac Lab timings. The lookup version rebuilds a 101-byte table on each edit. TwigJS starts each session with a fresh `compileScore` handle, so the clock includes discovery and all three replacements. Every method writes to a preallocated buffer. We compare the buffers after timing.
+We start with four sets of summed Isaac Lab timings. Each session visits 101 mixes per set in order. The timer includes discovery, three replacements and output writes. We exclude simulation, CSV processing and buffer comparisons. This measures winners only.
 
-We start with the rows already summed. This leaves out simulation and CSV processing, which all methods share. The benchmark only reads winners. It doesn't draw the chart or find the runner-up.
+`node bench/shuttle.mjs` · [Source](bench/shuttle.mjs) · [Results](results/v0.3/shuttle.json)
 
-[Raw timings](results/v0.3/shuttle.json) from Node 22.23.4 on a shared DGX Spark, Linux arm64. Each trial averages 512 sessions. We ran six warmup batches and took the median of 15 trials, rotating the [implementations](bench/shuttle.mjs) each time.
+Shared DGX Spark, Linux arm64, Node 22.23.4. Six warmups, 15 rotating trials of 512 sessions.
 
 ## Interval construction in 0.3
 
-The expensive case used to be a list where almost every row wins somewhere. The old builder could scan all the rows again for each new winner. The [new builder](src/regions.ts) starts with scans and switches to a sorted lower hull when the list of winners keeps growing.
-
-We tried both extremes. Each table below has 4,096 rows. Read the winner at every integer from 0 to 4,095. Replace the entire table, then read all those inputs again.
+When almost every row wins somewhere, rescanning all rows at every switch gets expensive. The [0.3 builder](src/regions.ts) switches to a sorted lower hull as the winner count grows.
 
 | Distinct winners per table | Plain loop | TwigJS 0.2 | TwigJS 0.3 | Handwritten for this data |
 | ---: | ---: | ---: | ---: | ---: |
 | 2 | 68.84 ms | 1.52 ms | 1.93 ms | 0.051 ms |
 | 4,096 | 58.50 ms | 208.48 ms | 4.90 ms | 0.137 ms |
 
-In the second case the previous SDK lost to a plain loop. The new builder finished about 43 times faster than the old one on that trace. In the first case the median went the other way. The individual timings overlap considerably. A few microbenchmarks can't tell you which strategy will pay for your workload.
+Each test reads all 4,096 integer inputs, replaces 4,096 rows and reads every input again. The two-winner runs overlap in timing. With 4,096 winners, 0.3 cut the median from 208.48 to 4.90 ms.
 
-The handwritten versions know how we made the data. One keeps the cheapest flat fee and the only rising line. The other indexes the row for each integer center directly. In that case the score is `center² - 2 × center × x`, equivalent to choosing the center closest to `x`. We deliberately supply exactly one center for each input. If you know that about your data, the direct index is an excellent choice.
+The specialists know the data. One keeps the cheapest flat quote and the only rising line. The other uses `center² - 2 × center × x` with one center per integer. It can look up the nearest center directly.
 
-[Raw samples](results/v0.3/intervals.json) · [Benchmark code](bench/intervals.mjs) · [Previous source](https://github.com/amazedsaint/twigjs/tree/a405fa7f4050c512aff75b127b6891aaa2871c1f)
+`npm run bench:intervals` · [Source](bench/intervals.mjs) · [Results](results/v0.3/intervals.json)
 
-These are medians of nine timed trials after two warmups, rotating method order in a single Node 24.24.0 process on Linux x64. Both SDKs use `strategy: 'pages'` so construction and replacement are eager. The timer covers discovery, index construction, a full repair and all 8,192 reads including output writes. It excludes imports, data generation and result verification. Every output was checked against the scan. For these local runs Node stripped the TypeScript types from both checkouts. The package build below uses `tsc`.
-
-After building the current checkout, run `npm run bench:intervals` to compare it to the loop and handwritten versions. To include the old SDK, build a second checkout alongside this one.
+<details>
+<summary>Include the 0.2 builder in the comparison</summary>
 
 ```sh
 git worktree add --detach ../twigjs-old a405fa7f4050c512aff75b127b6891aaa2871c1f
@@ -118,17 +131,17 @@ git worktree add --detach ../twigjs-old a405fa7f4050c512aff75b127b6891aaa2871c1f
 node bench/intervals.mjs ../twigjs-old/dist/index.js
 ```
 
+Both SDKs use `pages`. We timed discovery, both builds and 8,192 reads with output writes. Imports, input generation and checks against the scan were separate. Linux x64, Node 24.24.0 with types stripped. Two warmups and nine rotating trials in one process. Values are medians.
+
+</details>
+
 ## Earlier tests on 0.2
 
-If a parent asks which shop should print 60 flyers, a loop over the quotes is hard to beat. Now picture a print shop changing its delivery rate. How much work does it take to refresh the recommendations for a thousand open orders?
-
-We simulated 1,024 orders with 64 bids each. At each step we changed the shared rate and replaced the bids for one order. Then we read the cheapest option for every order. At 512 updates the plain loop was still slightly ahead. At 4,096 updates it took 581 ms, compared with 129 ms for TwigJS. A programmer who knew the formula in advance got the same answers in 60 ms with a handwritten lookup table.
-
-These are synthetic CPU measurements on ARM64 Linux with Node 22.23.4, using [this source revision](https://github.com/amazedsaint/twigjs/tree/41167938e4921c1b5ae06f9579be131d39bcb87c). The longer replay is a separate experiment from the shorter cases below. Small differences vary between runs.
+The following tables use [this revision](https://github.com/amazedsaint/twigjs/tree/41167938e4921c1b5ae06f9579be131d39bcb87c) on ARM64 Linux with Node 22.23.4. All workloads are synthetic.
 
 ## Starting from a fresh process
 
-Cumulative milliseconds, median over five paired seeds. Times include the first import, parsing, all changes to the execution plan, replacements and the cost of writing every answer. Each engine stays alive across checkpoints.
+We changed the rate for 1,024 orders with 64 bids each, replaced one order’s bids and read every winner. The first checkpoint where `auto` beat the loop on all five seeds was 1,024 updates.
 
 | Updates | Original loop | Auto | Forced events | Handwritten lookup | Auto faster than original |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -141,11 +154,11 @@ Cumulative milliseconds, median over five paired seeds. Times include the first 
 | 2,048 | 286.39 | 94.12 | 86.35 | 44.02 | 5/5 |
 | 4,096 | 580.53 | 128.95 | 112.90 | 60.08 | 5/5 |
 
-The first median lead came at the 1,024-update checkpoint. This does not predict a universal break-even threshold. In particular, the handwritten implementation knows which fields change and which formula to index. The automatic one has to discover that.
+Cumulative median milliseconds include the first import and parsing, plan changes, replacements and writes. Each engine stayed alive between checkpoints. [Raw results](results/v0.2/horizon.json)
 
 ## Shorter sessions
 
-Each controller starts from scratch in an already running process. Numbers are median milliseconds over seven seeds. The specialist column takes the best median from seven handwritten alternatives for each trace, so that column has the benefit of hindsight. The automatic planner never sees the future.
+`auto` beat the loop in six of eleven warm traces. The fastest handwritten method for each trace beat `auto` in all eleven. That specialist was chosen **after** measuring seven alternatives. On four short traces repeated cold, the loop won every median comparison against `auto`.
 
 | Trace | Plain loop | Auto | Best specialist | Original / auto |
 | --- | ---: | ---: | --- | ---: |
@@ -161,24 +174,20 @@ Each controller starts from scratch in an already running process. Numbers are m
 | Small join, local steps | 0.84 | 1.05 | 0.36 (interval) | 0.80× |
 | Small join, random jumps | 1.01 | 1.20 | 0.41 (kinetic) | 0.84× |
 
-Auto beat the original loop on six of eleven warm traces. The best specialist beat auto on all eleven. For the four shorter workloads repeated in a fresh process, the plain loop won every median comparison. The raw file includes those cold samples as well.
-
-The last two rows also ran a [TanStack DB IVM adapter](docs/dataflow.md). That specific global join took 20.42 and 17.21 ms respectively. The plain loop beat TwigJS on both of those traces. A result about this join says little about an app that can update a small subset of its rows.
+Median ms over seven seeds. Each engine starts afresh in a running process. On the last two joins the [TanStack DB IVM adapter](docs/dataflow.md) took 20.42 and 17.21 ms. Both change a global rate. [Raw results](results/v0.2/scalars.json)
 
 ## Two inputs
 
-The vector comparison changes fuel and labor rates for 256 candidates. Each of seven seeds has 2,048 updates and eight full candidate-list replacements. The order alternates between the original scan and the compiled implementation. This times `winner()`. Requesting the exact nearest counterexample with `explain()` costs additional work.
+Even 1,998 cached reads didn’t cover the cost of preparing coefficients and checking bounds.
 
 | Rate changes | Plain loop | Vector SDK | Median cached reads |
 | --- | ---: | ---: | ---: |
 | Small steps | 0.46 ms | 1.94 ms | 1,998 / 2,048 |
 | Random jumps | 0.50 ms | 7.04 ms | 404 / 2,048 |
 
-The vector engine lost both timing comparisons. Even with nearly all reads served from cache on the walk, preparing the coefficients and checking the bounds cost more than a tight loop over 256 records. Use it when you want to know which change would reverse a decision. Don't assume a high cache hit rate means lower latency.
+Seven seeds, 256 candidates, 2,048 changes to fuel and labor rates and eight replacements. We alternate method order. These medians cover `winner()` only. Finding a nearest counterexample with `explain()` costs extra. [Raw results](results/v0.2/vector.json)
 
 ## Repeat the earlier workloads
-
-From a clean checkout with Node 22.18 or newer, run the following commands.
 
 ```sh
 npm ci
@@ -189,8 +198,6 @@ node bench/horizon.mjs > horizon.json
 node bench/vector.mjs > vector.json
 ```
 
-The [workloads](bench/workload.mjs) give each implementation matching input values, update order and requested reads. The scalar tests compare all outputs to an independent reverse scan with explicit tie handling. The vector test checks the compiled result against the native scan. No observed winner differed. Data generation, Node launch and post-run verification are excluded. There was no CPU isolation. Initialization is included in the total, so don't add the reported initialization column a second time.
+The [harness](bench/workload.mjs) uses matching inputs and read order. The [specialists](bench/manual.mjs) pay for building and editing their indexes. All methods read individual winners. Initialization is already included. Data generation, Node launch and verification are excluded. CPUs were shared.
 
-The [specialists](bench/manual.mjs) range from a packed rescan to an index of every crossing. They pay for construction and edits, with no need for a parser or numeric guards. The harness calls individual reads for parity across engines. It doesn't measure bulk `winners()`.
-
-Download the [scalar results](results/v0.2/scalars.json), [long replay](results/v0.2/horizon.json) or [two-input results](results/v0.2/vector.json) to inspect the individual runs.
+Scalar outputs matched a separate reverse scan with explicit tie handling. Vector outputs matched the original loop.

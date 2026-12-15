@@ -1,73 +1,78 @@
-# How to check a hedge schedule
+# How to verify a hedge schedule
 
-A schedule answers a narrow question. Given a finite set of actions and the supplied losses, does each integer fee get the action with the smallest maximum regret? A verifier can answer that without trusting the code that found the boundaries.
-
-## What we borrowed
-
-The [December 14 OpenAI release](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/history.md#december-14-2026) concerns arithmetic tensor geometry and number theory. The part that suggested a useful experiment was the planar support function in [Simultaneous adelic comparison](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/preprints/Simultaneous-adelic-comparison-and-arithmetic-tensor-geometry-December-14-2026/build/main.tex). The earlier [December 11 manuscript](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/preprints/Arithmetic-tensor-geometry-December-11-2026/README.md) uses a convex hull perimeter. For the hedge problem we only need the support in the directions given by pairs of positions. A perimeter would lose that information.
-
-[Anthropic's Lean specification](https://github.com/anthropics/formal-math/blob/6bb031d7ecd6f25331359cd20e5d4333f389da9b/3sum-apsp/EndStatement.lean#L99-L107) for the min-plus product asks for an index that attains the proposed minimum and a bound against every competing index. The same check with signs reversed works for a worst gap. The implementation below uses direct comparisons. It makes no use of the asymptotic speed bound from the [Alman and Vassilevska Williams paper](https://arxiv.org/abs/2610.06783).
-
-The [December Alpöge–Anonymous–Claude projects](https://math.mit.edu/~drew/alpoge-anon-claude/) have a separate verification record at MIT. There is no Lean verification of this SDK. Our checks run in TypeScript and JavaScript.
-
-Pairwise regret is established work. See [Boutilier et al., definitions 1–3](https://cs.uwaterloo.ca/~ppoupart/publications/elicConstraints/sdarticle.pdf#page=8) and [Hauser et al. on relative robust portfolios](https://arxiv.org/abs/1305.0144). We restrict the portfolio to a menu. We don't solve for arbitrary continuous weights. None of the math releases supplies a market forecast.
+The [invoice example](quant.md) switches at $667. How can you check every fee without repeating the search? You need more detail than the winning row. You need to know **which scenario makes each choice look worst**.
 
 ## The pairwise calculation
 
-Let $i$ denote an action, $s$ a scenario and $x$ the integer input. A positive number is a loss. Write
+Let $L_{is}(x)=a_{is}+b_{is}x$ be the loss on action $i$ in scenario $s$ at integer fee $x$. The regret of that action is its biggest gap to the cheapest action in the same scenario.
 
-$$L_{is}(x) = a_{is} + b_{is}x.$$
+$$
+R_i(x)=\max_s\left(L_{is}(x)-\min_j L_{js}(x)\right)
+      =\max_{s,j}\left(L_{is}(x)-L_{js}(x)\right).
+$$
 
-Measure the gap to the cheapest choice available in the same scenario. Take the largest such gap for each action.
+Pick the smallest regret. Earlier rows win ties. A common loss added to every action in one scenario cancels out, which is why a dollar loss cap needs its own check.
 
-$$R_i(x) = \max_s (L_{is}(x) - \min_j L_{js}(x))
-= \max_{s,j} (L_{is}(x)-L_{js}(x)).$$
+When each row pays for $q_i$ lots in every scenario, the slope of each pairwise gap is fixed. Keep the largest starting gap per pair.
 
-Choose the smallest $R_i$, taking the earliest row in a tie. Adding the same loss to every row of a scenario cancels out. This explains why an absolute loss cap must be applied separately.
+$$
+D_{ij}=\max_s(a_{is}-a_{js}), \qquad
+R_i(x)=\max_j\left(D_{ij}+(q_i-q_j)x\right).
+$$
 
-If $b_{is}=q_i$ is the number of lots, every scenario for a pair has the same slope. We can keep one maximum per pair.
+This max-plus product takes $O(n^2m)$ work for $n$ actions and $m$ scenarios. Changing one action’s losses affects only its row and column in $D$. Changing its lot count leaves $D$ intact. Either change can move the fee boundaries.
 
-$$D_{ij}=\max_s(a_{is}-a_{js}),\qquad
-R_i(x)=\max_j(D_{ij}+(q_i-q_j)x).$$
-
-This is the max-plus product of $A$ and $-A^T$. It costs $O(n^2m)$ comparisons for $n$ actions and $m$ scenarios. A change to one row affects only its row and column in $D$. We keep the attaining indices for pairs whose losses are unchanged and rebuild the intervals. A change to the scalar fee slope alone leaves all those indices valid.
-
-When slopes vary by scenario, as in the [shuttle](../examples/robot-regret.mjs), we keep separate gap lines. The [builder](../src/regret.ts) sorts by slope and removes lines that never win the maximum on the integer domain. It then merges the resulting piecewise functions in pairs, keeping the lower value. A winner can leave and return. On an overlap of two affine pieces a sign change happens at most once. Integer bisection takes at most 32 steps on the supported domain.
-
-## Why nine shocks can replace 248
-
-Write the two yield changes as a point $z$. Each hedge has exposures $e_i$, fixed cost $c_i$ and turnover $q_i$. Define $h_S(v)=\max_{z\in S}v^T z$. Then
-
-$$D_{ij}=c_i-c_j+h_S(e_i-e_j).$$
-
-If a point is a convex combination of others, its dot product with $v$ is the same combination of their dot products. At least one is as large. That proves the reduction simultaneously for every fee, including cases where several dates tie. The actual historic date chosen as a witness can differ. The same argument works for worst absolute loss before screening a fixed menu.
-
-The hull routine uses exact integer determinants. See [the tests](../test/quant.mjs) for a triangle with determinant one whose coordinates are around $2^{40}$.
-
-A simple counterexample is a butterfly spread with strikes 90, 100 and 110 bought for $4. In the model it loses $4 at either wing and gains $6 in the middle. A comparison with cash at the two extremes picks cash. Include 100 and buying the spread wins on regret before fees. The exposure changes at the middle strike. Use the complete payoff table in [the option example](../examples/option-stress.ts).
+If slopes vary by scenario, as in the [shuttle](../examples/robot-regret.mjs), keep separate gap lines. The [builder](../src/regret.ts) finds the upper envelope for each action, then merges these envelopes in pairs to keep the lowest regret. Two linear pieces can cross at most once on their overlap. Integer bisection needs at most 32 steps there. Across pieces, a winner can leave and return.
 
 ## What the certificate proves
 
-The displayed winner can stay the same while its worst day changes. We split the proof at every change of an active gap for any row and at every change of the chosen row.
+A winning hedge can keep its lead even when its worst day changes. A certificate splits the fee range whenever the winner or an active worst gap changes.
 
-On each closed span the proof supplies a pair $(s,j)$ for every row $i$. At both endpoints the checker directly prices the scenarios, finds each row's worst gap and checks that the claimed pair attains it. Every other gap minus this witnessed gap is affine and nonpositive at both ends. It is nonpositive throughout. All witnessed regrets are therefore affine on this span. The same endpoint argument proves the chosen row stays best, with strict inequalities against earlier rows.
+1. On each span, each row names a scenario and a competing row that attain its worst gap. The verifier checks this at both endpoints against all scenarios.
+2. Subtract the named gap from any competing gap. The difference is affine and nonpositive at both endpoints, so it stays nonpositive throughout. Each named gap therefore gives that row’s regret across the span.
+3. The same endpoint argument compares the winner with every rival. It must strictly beat earlier rows and may tie later ones.
+4. Check that the spans cover every requested integer exactly once.
 
-Finally the checker verifies that the spans cover the exact requested domain with no overlap or missing input. The proof covers the supplied numbers. It cannot detect a missing market scenario.
+[`verifyRegret`](api.md#one-fee-several-scenarios) checks the supplied losses. It can’t tell you that an important scenario is missing.
+
+## Why nine shocks can replace 248
+
+For a two-factor shock $z$, write the starting loss as $c_i+e_i^Tz$. The largest gap depends on the support function of the set of shocks $S$.
+
+$$
+h_S(v)=\max_{z\in S}v^Tz,\qquad D_{ij}=c_i-c_j+h_S(e_i-e_j).
+$$
+
+A convex combination of shocks produces the same combination of their dot products. One of those points must do at least as well. The hull vertices therefore suffice for every pair and fee, including ties. The date reported for a tied maximum can change. The [Treasury example](../examples/treasury-hedge.mjs) verifies the reduced schedule against every original move.
+
+This fails for a [butterfly spread](../examples/option-stress.ts). A spread bought for four dollars loses the premium at prices 90 and 110 and gains six dollars at 100. Using only the extremes picks cash. Including the middle price picks the spread at zero fees.
 
 ## What if the quotes are wrong?
 
-Suppose each loss lies in its own interval $[L_{is},U_{is}]$ at a fixed fee. All cells may vary independently. Can any such matrix overturn candidate $i$?
+At a fixed fee, let each loss vary independently in $[L_{is},U_{is}]$. Suppose $i$ is the proposed winner. A rival $k$ gets its smallest possible regret by taking its low prices and everyone else’s high prices.
 
-For a rival $k$, its smallest possible regret is
+$$
+b_k=\max\left(0,\max_s(L_{ks}-\min_j U_{js})\right).
+$$
 
-$$b_k=\max(0,\max_s (L_{ks}-\min_j U_{js})).$$
+An earlier rival with $b_k=0$ already wins or ties. Otherwise, to overturn $i$ we need a positive gap in some scenario $s$. Set $i$ high and $k$ low. Keep the remaining entries high except for the competitor setting that gap.
 
-Set $k$ low and other rows high. If $b_k=0$ and $k$ comes earlier, that already overturns the candidate. Otherwise a reversal needs a positive gap for $i$ against some other row $j$.
+Lowering this competitor by $d$ increases the gap by $d$ and raises the rival’s regret by at most $d$. Use the lowest available competitor price $m_s=\min_{j\ne i} L_{js}$. The largest advantage for this gap is
 
-Fix that witness and scenario. Raise $i$ to its upper bound and lower $k$ throughout. Raise the other entries except the witness competitor. Lowering that competitor by $d$ increases the witness by $d$ and can raise the rival's regret by at most $d$. Thus it suffices to lower the single competitor with smallest lower bound $m_s=\min_{j\ne i}L_{js}$. The best attainable difference for this witness is
+$$
+U_{is}-m_s-\max(b_k,L_{ks}-m_s).
+$$
 
-$$U_{is}-m_s-\max(b_k,L_{ks}-m_s).$$
+A positive value defeats $i$. Zero suffices for an earlier rival. The [checker](../src/regret-box.ts) tries every rival and scenario in time linear in the number of cells. It replays a failing matrix to return the actual winner, which may be a different row.
 
-A positive difference overturns $i$. Zero suffices when $k$ comes first. The [box checker](../src/regret-box.ts) replays the resulting corner to give the actual winning row, which can be a third alternative. It takes time proportional to the number of cells. A single action is stable automatically.
+[Tests](../test/regret-box.mjs) enumerate 41,250 integer matrices in 2,754 boxes. Independent bounds can admit combinations a correlated model excludes. Keep interior shocks when adding independent errors.
 
-The [exhaustive test](../test/regret-box.mjs) tries 41,250 small integer matrices inside 2,754 boxes. Real errors can be correlated. An independent box can include combinations your market model rules out. Don't discard interior shocks before applying independent errors to each loss.
+## Sources and scope
+
+[Pairwise regret](https://cs.uwaterloo.ca/~ppoupart/publications/elicConstraints/sdarticle.pdf#page=8) and [relative robust portfolios](https://arxiv.org/abs/1305.0144) predate TwigJS. We search a finite menu of positions.
+
+OpenAI’s [December 14 release](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/history.md#december-14-2026) suggested looking at [directional support](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/preprints/Simultaneous-adelic-comparison-and-arithmetic-tensor-geometry-December-14-2026/build/main.tex). A single [hull perimeter](https://github.com/openai/math/blob/d8a83e95f2784780115951f4e26343f0de305676/preprints/Arithmetic-tensor-geometry-December-11-2026/README.md) loses the direction each hedge pair needs. Anthropic’s [min-plus specification](https://github.com/anthropics/formal-math/blob/6bb031d7ecd6f25331359cd20e5d4333f389da9b/3sum-apsp/EndStatement.lean#L99-L107) uses an attaining index and a bound against every competitor. Here we reverse the signs to check a maximum directly.
+
+The SDK doesn’t use the [asymptotic algorithm](https://arxiv.org/abs/2610.06783) or claim a Lean proof. The [MIT projects](https://math.mit.edu/~drew/alpoge-anon-claude/) have their own verification record.
+
+[All guides](README.md) · [Back to the invoice](quant.md)

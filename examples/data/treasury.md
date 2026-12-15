@@ -1,14 +1,20 @@
-# 2025 U.S. Treasury par yields
+# Treasury rates used in the hedge examples
 
-[treasury-2025.csv](treasury-2025.csv) has 249 dates, January 2 through December 31. We used the U.S. Department of the Treasury's [Daily Treasury Par Yield Curve Rates for 2025](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?field_tdr_date_value=2025&type=daily_treasury_yield_curve). We kept every published date, without filling gaps. No weekend rows were added.
+[treasury-2025.csv](treasury-2025.csv) contains all 249 dates in the [U.S. Treasury’s 2025 par yield table](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?field_tdr_date_value=2025&type=daily_treasury_yield_curve), January 2 through December 31. The [hedge examples](../../docs/quant.md#nine-hedges-and-a-year-of-rates) subtract consecutive observations to get 248 moves. We leave gaps between published dates alone.
 
-The first row shows a two-year par yield (`y2`) of 425 basis points, or 4.25%. On the next date it was 428, a change of +3 basis points. The `m` columns give maturities in months and `y` in years. A change in par yield isn't a bond return. The [Treasury methodology](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics) describes how indicative quotes enter the curve.
+Values are basis points. For example, `y2` starts at 425 (4.25%) and rises to 428. The move is +3 basis points. A yield change alone doesn’t tell you a bond’s return. [Treasury methodology](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics)
 
-## Check the data
+## Rebuild the CSV
 
-Select **Download CSV** on the annual table. Keep Date and the columns 3 Mo, 6 Mo, 1 Yr, 2 Yr, 5 Yr, 10 Yr and 30 Yr in that order. Change each date to YYYY-MM-DD, multiply each percent by 100 to get whole basis points, then sort oldest first. The [annual XML feed](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2025) gives the same maturities.
+Download the annual table as CSV or use the [XML feed](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2025).
 
-The checked-in file uses UTF-8, commas and LF line endings, with a final newline. To check the snapshot from the repository root, run
+1. Keep Date, 3 Mo, 6 Mo, 1 Yr, 2 Yr, 5 Yr, 10 Yr and 30 Yr. Use the header below.
+2. Sort oldest first. Format dates as YYYY-MM-DD. Multiply each quoted percentage by 100 and round to whole basis points.
+3. Save as comma-separated UTF-8 with LF line endings and a final newline.
+
+## Check the snapshot
+
+From the repository root, run this to verify the header, observation count and exact file contents.
 
 ```sh
 node --input-type=module <<'JS'

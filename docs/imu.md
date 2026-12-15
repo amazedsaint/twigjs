@@ -1,14 +1,18 @@
-# Reading a wrist IMU before the next control update
+# How often should the wrist IMU interrupt the host?
 
-After [building TwigJS](../README.md#run-the-example), run `node examples/imu-fifo.ts`. You can try this with the sensor unplugged.
+Every **four packets** at 16 bytes, or **three** at 20 bytes. On this robot wrist, the controller has 840 µs from the moment the first reading enters the ICM-42688-P's queue (FIFO) to the end of the read.
 
-An inertial measurement unit (IMU) on a robot wrist puts each new reading at the back of a queue. The host reads the oldest one first. That's what FIFO means here.
+After [setup](../README.md#quick-start), run `node examples/imu-fifo.ts`. The [example](../examples/imu-fifo.ts) checks all 1,001 budgets from 0 to 1,000 µs without a sensor.
 
-[The wrist example](../examples/imu-fifo.ts) has 840 µs to get a batch of ICM-42688-P readings out of the FIFO. At 4 kHz a frame arrives every 250 µs. Can we interrupt the host once every four frames?
+## Why four high-resolution packets miss the deadline
 
-With 16-byte packets, yes. The first frame has already waited 750 µs when the fourth lands. An 8 MHz serial peripheral interface (SPI) clock takes 1 µs per byte. Send one address byte and read 64 data bytes. Allow another 20 µs for the driver and the oldest reading is **835 µs** old.
+At 4 kHz, packets arrive 250 µs apart. The first waits **three** periods for the fourth, or 750 µs. At 8 MHz the SPI bus moves one byte per microsecond. Each burst starts with one address byte. We've allowed 20 µs for the driver.
 
-Switch to the 20-byte format and the same four frames take us to **851 µs**. Three fit.
+| Burst | Age of the oldest packet when the read finishes | Fits 840 µs? |
+| --- | --- | --- |
+| 4 × 16 bytes | 750 + 20 + 1 + 64 = 835 µs | Yes |
+| 4 × 20 bytes | 750 + 20 + 1 + 80 = 851 µs | No |
+| 3 × 20 bytes | 500 + 20 + 1 + 60 = 581 µs | Yes |
 
 ```ts
 import { compileIcm42688p } from '@twigjs/decision/hardware'
@@ -22,16 +26,14 @@ console.log(highRes.plan(840)?.frames) // 3
 console.log(regular.plan(36)) // null
 ```
 
-The 20 µs is an example. Time your own interrupt and driver overhead, including delays between bytes. The age starts at FIFO insertion and ends when the burst completes. Allow separately for sensor filtering and whatever happens after the read.
+`plan` takes a whole number of microseconds inside `domainUs`. It returns the largest burst that fits, or `null`. For a [firmware schedule](firmware.md), take `frames` from each inclusive range in `intervals()`. The `winner` index starts at zero. Both fields are `null` where no burst fits.
 
-## What the planner assumes
+## Before setting the interrupt threshold
 
-Use synchronized accelerometer and gyro packets at the same whole-Hz output rate. The adapter assumes a fixed packet size throughout and an uninterrupted stream. Set `maxFrames` if the host buffer limits the burst.
+Measure your interrupt latency and driver overhead, including any gaps between bytes. Allow separately for sensor filtering and work after the read. The [clock simulation](../test/imu.mjs) checks the model. We haven't tested a physical IMU.
 
-We choose the largest feasible burst because every read costs one address byte and a fixed amount of driver time. We reject a burst if it takes longer to service than the next batch takes to arrive. For the space check, we keep the original batch in the FIFO until completion and count arrivals through that instant. A real device can free space earlier.
+Use a continuous stream of synchronized accelerometer and gyro packets at the same whole-Hz rate. Keep the packet size fixed. TDK lists the [rates and 24 MHz SPI limit](https://www.invensense.tdk.com/en-us/download-resource/ds-000347-icm-42688-p-datasheet) in ``5.6 and 9.6. We use [packet formats 3 and 4](https://invensense.tdk.com/wp-content/uploads/2022/12/DS-000347-ICM-42688-P-v1.7.pdf#page=37).
 
-TDK's [ICM-42688-P datasheet DS-000347](https://www.invensense.tdk.com/en-us/download-resource/ds-000347-icm-42688-p-datasheet) gives the rates in §5.6 and the 24 MHz SPI limit and burst format in §9.6. We use [packets 3 and 4](https://invensense.tdk.com/wp-content/uploads/2022/12/DS-000347-ICM-42688-P-v1.7.pdf#page=37). We reserve one packet in the [2,048-byte FIFO](https://invensense.tdk.com/wp-content/uploads/2022/12/DS-000347-ICM-42688-P-v1.7.pdf#page=40) and ignore the read cache. That leaves 127 regular or 101 high-resolution frames before accounting for arrivals during service.
+The planner reserves one packet in the [2,048-byte FIFO](https://invensense.tdk.com/wp-content/uploads/2022/12/DS-000347-ICM-42688-P-v1.7.pdf#page=40) and ignores the read cache. That leaves 127 regular or 101 high-resolution slots. It counts new arrivals through the end of the read before freeing the old slots. Each read must finish by the time the next batch arrives. Set `maxFrames` for a smaller host buffer.
 
-`plan` takes a whole number of microseconds inside `domainUs`. It returns `null` if no burst fits. `intervals()` gives inclusive budget ranges. The zero-based `winner` is one less than the packet count. Use `frames` for the read itself. Both are null in a gap.
-
-Run `node --test test/imu.mjs` after building. The [test](../test/imu.mjs) replays packet arrivals against the SPI clock. This checks the timing model offline. We haven't run it against a physical IMU.
+[All guides](README.md) · [Generate the firmware](firmware.md)

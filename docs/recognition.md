@@ -1,8 +1,12 @@
 # Why did `intervals(0)` return `null`?
 
-In a copy of [rail-pass.ts](../examples/rail-pass.ts), change the reducer's `<` to `<=`. The script will throw `Expected exact fare ranges`. Here's why.
+Check `stats().recognized` first. If it's false, `stats().reason` tells you where the parser stopped. If it's true, check for `strategy: 'direct'` before inspecting the rows.
 
-At twelve rides both the discount card and single tickets cost 2,160 cents. The card comes second in the array. With `<=` it gets the tie. The selector still runs, but the interval table disappears.
+## A tie changes the answer
+
+At 12 rides, single tickets cost `12 × 180 = 2,160` cents. A discount card costs `1,200 + 12 × 80 = 2,160`. Which one do you recommend?
+
+The `<=` below gives the tie to the **last** matching fare. TwigJS builds intervals only when the first row keeps the tie. It still calls your reducer for the winner.
 
 ```ts
 import { compile, discover } from '@twigjs/decision'
@@ -14,10 +18,11 @@ const passes = [
   { fee: 3800, perRide: 0 }    // unlimited
 ]
 
-const preferLast = (rows: readonly Pass[], rides: number) =>
-  rows.reduce((best, pass, i) =>
-    pass.fee + pass.perRide * rides <= rows[best].fee + rows[best].perRide * rides
-      ? i : best, 0)
+function preferLast(rows: readonly Pass[], rides: number) {
+  const cost = (p: Pass) => p.fee + p.perRide * rides
+  return rows.reduce((best, pass, i) =>
+    cost(pass) <= cost(rows[best]) ? i : best, 0)
+}
 
 const fares = compile(preferLast, [passes], 12, { domain: [0, 120] })
 console.log(fares.winner(0))     // 1
@@ -26,21 +31,14 @@ console.log(discover(preferLast))
 // { kind: 'unsupported', reason: 'require strict < or >, with first-index ties' }
 ```
 
-TwigJS only builds intervals for a selector that keeps the first row on ties. If the fare policy really does give the card the tie, keep `<=` and let TwigJS run the reducer.
-
-If the card should win only when it saves money, use `<` in that same reducer. Here's the equivalent loop for that policy.
+If that's your policy, keep `<=`. If the card must save money, use `<` in the reducer or write the equivalent loop.
 
 ```ts
 function preferFirst(rows: readonly Pass[], rides: number) {
   const cost = (p: Pass) => p.fee + p.perRide * rides
   let best = 0
-  let price = cost(rows[0])
   for (let i = 1; i < rows.length; i++) {
-    const next = cost(rows[i])
-    if (next < price) {
-      best = i
-      price = next
-    }
+    if (cost(rows[i]) < cost(rows[best])) best = i
   }
   return best
 }
@@ -50,11 +48,11 @@ console.log(discover(preferFirst).kind)  // 'min'
 console.log(tickets.explain(0).above)    // { rate: 13, winner: 1 }
 ```
 
-At 13 rides both versions recommend the card. It saves a dollar. A test that covers only 13 rides won't catch the difference.
+At 13 rides the card saves a dollar under either policy. A test at 13 alone would miss the difference at 12.
 
 ## Same loop, different units
 
-`discover` inspects the function without running it. It hasn't seen the fares yet. For instance, the same loop still matches if a service starts sending decimal dollars.
+`discover` reads JavaScript without running it. It can't tell whether the prices are in cents or dollars.
 
 ```ts
 const dollars = passes.map(p => ({ fee: p.fee / 100, perRide: p.perRide / 100 }))
@@ -66,27 +64,25 @@ console.log(quotes.stats().declined)    // 1
 console.log(quotes.winner(0))           // 1, from the original loop
 ```
 
-The service now sends `perRide: 0.8` for the card. That fractional field rules out exact integer intervals. If the service has an integer cents field, use it directly. Converting a floating-point total to cents can change a tie. The [rounding example](../examples/exact-money.ts) demonstrates this with a 30-cent bill.
+Here the card costs `0.8` per ride. A fractional field rules out integer intervals. Use the original cents if you have them. [Rounding a floating-point total](../examples/exact-money.ts) can change a tie.
 
 ## Reading the diagnostics
 
-| Symptom | Next check |
+| Symptom | What to check |
 | --- | --- |
-| `recognized` is false | Inspect `stats().reason`. Use `discover(fn)` for a selector, or `discoverScore(score, 'min')` for a single-row price. Use `'max'` when higher scores win. |
-| `recognized` is true and `built` is zero | In `auto` the group may still be on its first few reads. `intervals(i)` requests the table immediately without invoking the selector. The `direct` strategy skips table construction. |
-| `declined` increased | Check the fields the function reads, including intermediate arithmetic over the whole domain. The scalar builder also declines groups above 65,536 rows. See [numeric limits](api.md#data-contract). |
-| Only the bundled app falls back | Log `Function.prototype.toString.call(preferFirst)` in that build. This is the JavaScript Acorn parses. A build step can change the shape of a loop. |
-
-The counters cover all groups on one handle. To isolate one bad fare table, pass just that table to `compile` and request `intervals(0)`.
+| `recognized: false` | Try `discover(fn)` on a selector or `discoverScore(score, 'min')` on a price function. Use `'max'` for higher scores. |
+| `recognized: true` and `built: 0` | `auto` waits for repeated use. Ask for `intervals(0)` to force an attempt. `direct` never builds tables. |
+| `declined` increased | Inspect one group at a time. The builder checks intermediate arithmetic across the domain and declines groups over 65,536 rows. See the [data contract](api.md#data-contract). |
+| Only production fails | Inspect `Function.prototype.toString.call(fn)` in the bundle. A build step can rewrite the loop that Acorn sees. |
 
 ## What the parser accepts
 
-A selector starts with index zero. The loop visits rows 1 through the end in order and compares the same formula on both rows. You can also compare `cost(rows[i]) < cost(rows[best])` directly. In a `reduce`, use the winning index as the accumulator, seeded with zero. A strict `>` selects the maximum.
+Compare the same formula on both rows with `<` or `>`. Start with index zero. A loop visits each remaining row in order. A reducer carries the winning index. Keep the scoring arrow inside the selector.
 
-Use plain fields like `pass.fee` and safe integer literals. Local `const` bindings can name intermediate expressions. Build scores with `+`, `-` and `*`. Only one factor in a product may depend on a changing input. Multiplying two changing coordinates falls outside the [multi-input model](geometry.md) too.
+Use plain fields and safe integer literals. You can name intermediate results with `const`. Use `+` and `-` for sums and differences. In a product, only one factor may depend on changing inputs. The parser accepts up to 65,536 UTF-16 code units of source and 1,024 nodes per expanded score.
 
-Keep the scoring arrow inside the selector as above. External helpers, dynamic property names and calls such as `Math.ceil` cause fallback. The parser caps source length at 65,536 UTF-16 code units and the expanded score at 1,024 nodes.
+External helpers and computed field names cause fallback. For rounding such as `Math.ceil` on a small domain, try [`compileDiscrete`](discrete.md). Keep selectors pure and rows immutable. A cache hit skips your code.
 
-If the input range is small, you can ask [`compileDiscrete`](discrete.md) to run the score at every integer, including functions that use `Math.ceil`.
+After [setup](../README.md#quick-start), run `node examples/rail-pass.ts` to see [all the fare ranges](../examples/rail-pass.ts).
 
-Keep logging and other side effects outside the selector. A cache hit skips the call entirely. Use trusted, pure functions and immutable rows throughout.
+[All guides](README.md) · [Use a table for rounded values](discrete.md)

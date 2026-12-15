@@ -1,11 +1,24 @@
 # Updating shipping quotes with TanStack DB IVM
 
-Here's the expensive edit in this benchmark. A customer drags the fuel surcharge slider, and every product on the page needs a new shipping quote. Editing the carrier list on a single product would be a much cheaper change.
+Edit one product's shipping options and our [adapter](../bench/dataflow.mjs) checks eight bids. Move the fuel surcharge slider and it checks eight bids for each of 512 products. That's 4,096 quotes per rate change.
 
-[The benchmark adapter](../bench/dataflow.mjs) represents the catalog as one row per product. Each row contains the full set of bids for that product. A second table holds the current rate. The two tables share a join key, so replacing the rate updates every pair in the join.
+## What the benchmark does
 
-Each edit sends a deletion and its replacement together. The adapter drains the D2 graph before returning. The output callback scans the bids on each inserted pair and records the index of the cheapest one. The insert overwrites the previous result, so the adapter can skip the negative rows. This works because the benchmark always replaces an old record with a new one.
+All product rows join to one rate row. An edit removes the old row and inserts its replacement in one batch. The adapter finishes the update before returning, saving the cheapest bid's index for each new pair.
 
-The adapter imports [@tanstack/db-ivm](https://github.com/TanStack/db/tree/main/packages/db-ivm) directly. It doesn't mount React or synchronize collections over the network. If the package is missing, the comparison fails.
+The replacement overwrites the previous result. If your catalog allows deletions, clear the old result explicitly.
 
-If most edits in your app touch one product, change the mix of edits before drawing conclusions from [these timings](../BENCHMARKS.md).
+Both [workloads](../bench/workload.mjs) read all 512 winners on each of 64 updates, or 32,768 reads per trial.
+
+| Trace | Rate changes | Bid lists replaced per update |
+| --- | --- | ---: |
+| `ivm-local` | Small steps | 2 |
+| `ivm-jumps` | Random jumps | 0 |
+
+A plain loop beat TwigJS and this join on [both traces](../BENCHMARKS.md#shorter-sessions). If most edits touch just one product, rerun the comparison with your own mix.
+
+## Run the comparison
+
+After [setup](../README.md#quick-start), run `npm run bench`. The harness checks [`@tanstack/db-ivm`](https://github.com/TanStack/db/tree/main/packages/db-ivm) results against a separate scan. Timings exclude React rendering and network sync.
+
+[All guides](README.md) · [Update one list of quotes](planner.md)

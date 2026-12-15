@@ -1,12 +1,19 @@
-# Ten joint readings in two CAN FD frames
+# Can ten joint readings reach the logger in 480 µs?
 
-After [building TwigJS](../README.md#run-the-example), run `node examples/can-telemetry.ts`. It uses example timings. You can leave the CAN controller unplugged.
+Yes, if you send **seven readings, then three**. In this CAN FD example, filling the first frame with nine readings costs 13 µs extra and misses the deadline.
 
-An arm has ten joint readings ready to send. Each reading occupies eight bytes in memory, two of them unused. The logger has 480 µs to get the batch out. It can send the records as they are or spend 5 µs per reading to strip those two bytes.
+After [setup](../README.md#quick-start), run `node examples/can-telemetry.ts`. The [example](../examples/can-telemetry.ts) tries every split for batches of 1 to 12 readings. All times are illustrative.
 
-Each CAN FD message is called a frame. The controller only allows certain frame sizes. If the data falls between sizes, the sender has to add padding.
+## Why leave room in the first frame?
 
-You can fit nine packed readings in the first frame. Sending just seven makes the difference between meeting the deadline and missing it.
+Each joint uses six bytes of an eight-byte record. Stripping the spare bytes costs 5 µs per reading. Each frame carries a four-byte timestamp plus one byte each for the sequence number and reading count.
+
+CAN FD only allows certain payload lengths. Nine packed readings need `6 + 9 × 6 = 60` bytes, which rounds up to 64. Seven need exactly 48.
+
+| Packed readings | Bytes used | Bytes sent | Total including packing |
+| --- | --- | --- | --- |
+| 9 + 1 | 60 + 12 | 64 + 12 | 324 + 113 + 50 = 487 µs |
+| 7 + 3 | 48 + 24 | 48 + 24 | 260 + 164 + 50 = 474 µs |
 
 ```ts
 import { compileMcp2518Fd } from '@twigjs/decision/hardware'
@@ -29,27 +36,20 @@ console.log(batch?.frames.map(f => f.readings))       // [7, 3]
 console.log(bus.plan(11))                            // null
 ```
 
-Every frame repeats a four-byte timestamp, a sequence byte and a count byte. Seven packed readings take `6 + 7 × 6 = 48` bytes including that header. Three take 24 bytes. Both are legal CAN FD lengths.
+Try `bus.plan(5)`. Raw takes 46 bytes and packed takes 36. Both round to 48, so raw saves 25 µs. At 11 readings, `null` means no plan meets the deadline.
 
-| Split | Bytes before padding | Bytes sent in the data fields | Cost including 50 µs to pack |
-| --- | --- | --- | --- |
-| 9 + 1 | 60 + 12 | 64 + 12 | 324 + 113 + 50 = 487 µs |
-| 7 + 3 | 48 + 24 | 48 + 24 | 260 + 164 + 50 = 474 µs |
+## Use your MCP2518FD timings
 
-Try `bus.plan(5)`. Packing reduces 46 bytes to 36, but both lengths round up to 48. Sending the raw records saves the entire 25 µs packing cost.
+Set `payloadBytes` to the [transmit FIFO's per-frame capacity](https://ww1.microchip.com/downloads/en/DeviceDoc/External-CAN-FD-Controller-with-SPI-Interface-DS20006027B.pdf#page=54). Index `frameUsByDlc` by [data length code](https://ww1.microchip.com/downloads/en/DeviceDoc/MCP25XXFD-CAN-FD-Controller-Module-Family-Reference-Manual-DS20005678E.pdf#page=7). Slot 14 holds the time for 48 bytes. Supply positive whole microseconds including SPI and bus waits. Charge packing separately.
 
-## Using bus measurements
-
-Set `payloadBytes` to the configured data capacity of one frame in the transmit queue (TX FIFO) on the MCP2518FD. The [datasheet, p. 54](https://ww1.microchip.com/downloads/en/DeviceDoc/External-CAN-FD-Controller-with-SPI-Interface-DS20006027B.pdf#page=54) lists the eight settings. The [family manual, Table 1-1](https://ww1.microchip.com/downloads/en/DeviceDoc/MCP25XXFD-CAN-FD-Controller-Module-Family-Reference-Manual-DS20005678E.pdf#page=7) maps data length codes (DLCs) to bytes. For example, DLC 14 means 48 bytes. Fill array slot 14 with the cost of sending that frame.
-
-For each frame the adapter chooses the cheapest legal data field large enough for the records and small enough for the FIFO. Ties use the shortest field. If your timings favor a larger field, the plan includes extra padding. Both ends must know where the readings stop. Here the receiver uses the count byte, and the sender must initialize the padding.
-
-We made up the times here. On your board use positive integer microseconds per frame, including any SPI and bus wait you want to charge. Keep packing separate. The calculation assumes a ready batch, one layout per batch and serial service with a fixed cost per DLC. It allows the host to refill the FIFO. Arbitration and retries on a busy bus can change the times. A plan meeting the modeled deadline isn't a delivery guarantee. The adapter never talks to the chip.
+The adapter plans a batch of readings already in memory. It uses one layout throughout and assumes the host can refill the FIFO between transmissions. It never sends a frame. Arbitration and retries can push actual delivery past the estimate.
 
 ## How it chooses a split
 
-For each layout, try each possible first frame and add the cheapest split already found for the remaining readings. This works because the remaining cost depends only on how many readings are left. On equal costs take the larger first batch. `compileDiscrete` compares the completed layouts, preferring the earlier one on a tie.
+For each possible first frame, TwigJS adds the cheapest known cost for the remaining readings. For a given count it picks the fastest legal payload, preferring the shortest on a tie. Initialize any padding and use the count byte at the receiver.
 
-Give each layout a unique name. `bus.intervals()` reports the winning layout index across counts from 1 to `maxReadings`. A `null` winner means no split fits the budget. `bus.evaluations` counts these layout score calls, excluding the work of finding splits. The adapter accepts up to 30,000 count/layout pairs and considers at most 64 first-frame sizes per pair.
+If two splits tie, the one with more readings in the first frame wins. If two layouts tie, the first listed wins.
 
-The [example](../examples/can-telemetry.ts) tries every possible set of cuts between adjacent readings for counts 1 through 12.
+Give layouts distinct names. `bus.intervals()` reports the winning layout index for counts from 1 to `maxReadings`. `bus.evaluations` counts layout score calls and excludes the split search. The limit is 30,000 count/layout pairs with up to 64 first-frame sizes each.
+
+[All guides](README.md) · [Generate a C header](firmware.md)

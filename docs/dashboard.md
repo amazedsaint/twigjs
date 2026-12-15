@@ -1,22 +1,26 @@
 # Sending inventory updates over a socket
 
-The warehouse screen has 90 bins. At 37 changed bins a JSON patch takes exactly as many bytes as the entire inventory. We could put `if (changes.length >= 37)` in the sender and be done with it.
+37 of 90 bins changed. Should the warehouse screen get a fresh snapshot or just the edits?
 
-Then a client asks for the edits as pairs. Same inventory, same 37 changes, only 476 bytes on the wire. Sending a snapshot would cost 920.
+Send a snapshot if the client expects an object per edit. Either message costs 920 bytes. If the client accepts pairs, the same 37 edits fit in **476 bytes**.
 
-Here's how to get both cutoffs from the serializer. The [standalone example](../examples/dashboard-refresh.ts) covers the object format. We'll add pairs here.
+| One edit | Bytes for $n$ edits | Send a patch for |
+| --- | ---: | ---: |
+| `{"bin":"A10","qty":201}` | $32 + 24n$ | 1–36 changes |
+| `["A10",201]` | $32 + 12n$ | 1–73 changes |
 
-| Format | One edit on the wire |
-| --- | --- |
-| Object | `{"bin":"A10","qty":201}` |
-| Pair | `["A10",201]` |
+We count uncompressed UTF-8 JSON without headers. The snapshot wins ties because the client can load it from any earlier revision.
 
-We're sending revision 42. Bin IDs run from A10 to A99 and each quantity has three digits. Each changed bin appears once. We count the uncompressed UTF-8 body, leaving out transport headers.
+After [setup](../README.md#quick-start), run `node examples/dashboard-refresh.ts` for [objects](../examples/dashboard-refresh.ts) or `node --test test/dashboard-guide.mjs` to check both formats below.
+
+## Derive the score from the serializer
+
+Use a sample inventory with the same field widths as the live one. Here the bins run from A10 to A99 and each quantity has three digits. Send each changed bin once.
 
 ```ts
 import { compileScore } from '@twigjs/decision'
 
-type Edit = { bin: string; qty: number }
+type Edit = { bin: string, qty: number }
 type Format = 'object' | 'pair'
 const utf8 = new TextEncoder()
 const bytes = (message: object) => utf8.encode(JSON.stringify(message)).length
@@ -31,14 +35,10 @@ function patch(format: Format, edits: Edit[]) {
 }
 ```
 
-The initial quantities let us measure the snapshot once. Replacing 200 with 201 leaves the byte count unchanged. The sender still needs to put the **new** quantities in the outgoing snapshot.
-
-## Derive the score from the serializer
-
-A nonempty list of $n$ edits has $n-1$ commas. We charge each edit for one comma, then subtract one byte from the fixed cost. That subtraction is why our domain starts at one.
+An empty patch takes 33 bytes. An object adds 23 bytes and a pair adds 11. A nonempty list needs one fewer comma than it has edits. Charge one byte per edit for commas and subtract one from the fixed cost.
 
 ```ts
-type Size = { fixed: number; perEdit: number }
+type Size = { fixed: number, perEdit: number }
 const full = { fixed: bytes(snapshot), perEdit: 0 }
 
 function patchSize(format: Format): Size {
@@ -51,32 +51,21 @@ const groups = [[full, patchSize('object')], [full, patchSize('pair')]]
 const size = (row: Size, count: number) => row.fixed + row.perEdit * count
 const refresh = compileScore(size, groups, 1, { domain: [1, bins.length] })
 
-console.log(refresh.intervals(0)) // patch at 1–36, snapshot at 37–90
-console.log(refresh.intervals(1)) // patch at 1–73, snapshot at 74–90
+console.log(refresh.intervals(0)) // objects, snapshot from 37 changes
+console.log(refresh.intervals(1)) // pairs, snapshot from 74 changes
 ```
-
-Each client format gets a group. Within both groups, index 0 means snapshot. We put it first because a standalone snapshot is easier to recover from on a tie.
-
-| Changed bins | Object patch | Pair patch | Full snapshot |
-| ---: | ---: | ---: | ---: |
-| 36 | 896 B | 464 B | 920 B |
-| 37 | 920 B | 476 B | 920 B |
-| 73 | 1,784 B | 908 B | 920 B |
-| 74 | 1,808 B | 920 B | 920 B |
-
-With pairs we can send 73 edits before the snapshot catches up.
 
 ## The client missed an update
 
-A client still on revision 40 can’t use a patch from 41 to 42, even if only one bin changed. We can skip the size comparison for that client. We can also skip it for a client already on 42.
+This patch takes a client from revision 41 to 42. Check the revision before comparing sizes. In each group, row 0 is the snapshot.
 
 ```ts
 function chooseUpdate(clientRev: number, format: Format, count: number) {
   if (clientRev === 42) return 'skip'
   if (clientRev !== 41) return 'snapshot'
 
-  refresh.setRate(count)
   const group = format === 'object' ? 0 : 1
+  refresh.setRate(count)
   return refresh.winner(group) === 0 ? 'snapshot' : 'patch'
 }
 
@@ -86,12 +75,14 @@ console.log(chooseUpdate(41, 'pair', 37))    // patch
 console.log(chooseUpdate(42, 'pair', 37))    // skip
 ```
 
-Call `setRate` and `winner` together. The handle owns a mutable count. If you `await` between those calls, another request sharing that handle could change it. Save the returned choice before starting any asynchronous work.
+Keep `setRate` and `winner` together. An `await` between them lets another request change the count. When you send a snapshot, fill it with the **updated** quantities.
 
 ## Where this breaks
 
-The first time a bin goes from 999 units to 1,000, `bytes(snapshot)` changes. If the new quantity appears in the patch too, that grows by one byte as well. The cutoff can move when a *different* bin changes later and the extra digit appears only in the snapshot.
+Suppose A10 reaches 1,000. The next time only A11 changes, the snapshot still carries that extra digit. The patch doesn't. For variable widths or compressed payloads, compare the actual encoded sizes.
 
-If the new format still has fixed widths, recalculate the rows and call `refresh.replace(group, newRows)`. If the number of bins exceeds the declared domain, create a new handle. For variable-width payloads, use the actual encoded lengths or derive a model that accounts for the extra bytes.
+If the format changes but widths stay fixed, measure again and call `refresh.replace(group, newRows)` for each affected group. Rebuild the handle if the count can exceed 90.
 
-The [guide test](../test/dashboard-guide.mjs) serializes both formats at every count from 1 through 90. It reconstructs the client state from each patch, checks the byte predictions, and exercises the revision guard. Run `node --test test/dashboard-guide.mjs` after building.
+The [test](../test/dashboard-guide.mjs) checks every count from 1 to 90 against the serialized bytes and reconstructs the inventory from each patch.
+
+[All guides](README.md) · [Measure the cost of gzip](systems.md)

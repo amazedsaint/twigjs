@@ -1,8 +1,12 @@
-# Waiting for a GPU
+# Is it worth waiting for the GPU?
 
-A photo editor has 32 thumbnails to make. On an idle GPU we'd send the whole batch there. If there's a job with 3 ms left in front of us, it's quicker to finish on the CPU.
+For **33 thumbnails**, an idle GPU takes 4.05 ms in this example. Add 3 ms in the queue and the CPU finishes first at 6.6 ms.
 
-The [worker](../examples/gpu-batch.ts) starts with decoded images. We use illustrative timings of 200 µs per image on the CPU and 50 µs on the GPU including copies. The GPU also takes 2,400 µs to set up the batch.
+After [setup](../README.md#quick-start), run `node examples/gpu-batch.ts`. The [worker](../examples/gpu-batch.ts) checks both wait times for every batch size from 1 to 128. These are illustrative times. For measured results see the [GB10 depth filter](gb10.md).
+
+## Find the smallest batch worth sending
+
+Start with decoded pixels. The GPU takes 2,400 µs to set up and 50 µs per photo including transfers. The CPU takes 200 µs per photo. Each photo saves 150 µs on the GPU, so setup breaks even at `2400 / 150 = 16`. The CPU wins ties because it's first in the list.
 
 ```ts
 import { compile } from '@twigjs/decision'
@@ -26,13 +30,9 @@ console.log(batch.intervals(0))
 // [{ winner: 0, lo: 1, hi: 16 }, { winner: 1, lo: 17, hi: 128 }]
 ```
 
-Sixteen images save exactly enough time to pay for setup. The CPU comes first and keeps the tie. For 17 or more we use the GPU.
+## What changed since the last request?
 
-For a comparison using real device timings, see [the depth filter on a DGX Spark](gb10.md).
-
-## A job enters the queue
-
-Adding a photo takes the GPU estimate from 4 ms to 4.05 ms. That calls for `setRate`. A new job ahead of us changes the cost of using the GPU at *every* batch size. That calls for `replace`.
+Use `setRate` for a new photo count. A queue changes the cost of **every** batch size, so use `replace` with a fresh array. Editing the original array in place can leave a stale result.
 
 ```ts
 batch.setRate(33)                         // rate is the photo count here
@@ -46,17 +46,13 @@ console.log(batch.explain(0).above)       // { rate: 37, winner: 1 }
 console.log(batch.winner(0))              // 0, CPU
 ```
 
-At 33 photos the CPU now finishes in 6.6 ms and the GPU in 7.05 ms. The next batch worth sending to the GPU has 37 photos.
+The queue moves the tie to `(2400 + 3000) / 150 = 36` photos. At 37 the GPU wins again. The call count is zero because `intervals(0)` built the schedule up front. Normally `winner(0)` starts by calling `fastest` directly.
 
-Keep the returned handle around. Use `setRate` when the input changes and `replace` with a fresh array when a row changes. Editing the old array in place can leave a stale answer.
+## What if the GPU is across the network?
 
-By default, `winner` starts out calling your function. TwigJS waits for repeated use before building a table of intervals. In this example we asked for `intervals` up front, which is why the call count is zero.
+A [warehouse scanner](../examples/edge-inference.ts) can classify a part locally in 48 ms. A remote worker takes 9 ms plus a round trip and time in the queue. At the current delays that adds up to `9 + 24 + 8 = 41` ms.
 
-## Sending a frame from a warehouse scanner
-
-The [warehouse scanner](../examples/edge-inference.ts) takes 48 ms to classify a part locally in this model. The remote GPU takes 9 ms plus the network round trip and queue time. At 24 ms on the network and 8 ms in the queue, remote wins by 7 ms.
-
-Suppose the network varies from 20 to 29 ms. The queue varies from 7 to 10 ms. We want to know whether the same worker wins for **every combination** of those delays.
+Can you keep sending frames to the remote worker if both delays vary?
 
 ```ts
 import { compileVector } from '@twigjs/decision'
@@ -79,6 +75,8 @@ console.log(job.stability({ network: [20, 29], queue: [7, 11] }).counterexample)
 // { inputs: { network: 29, queue: 11 }, winner: 1 }
 ```
 
-At the first limit, `9 + 29 + 10 = 48`. Remote comes first in the list and keeps the tie. Allow one more millisecond in the queue and the device wins at the corner shown above.
+With the first limits the worst case is `9 + 29 + 10 = 48` ms. The remote worker comes first and keeps the tie. Allow one extra millisecond in the queue and local wins at the reported corner.
 
-Use `stability` when you have limits to check. Use `explain()` when you want TwigJS to find the nearest change. [How the bounds work](geometry.md)
+Use `stability` to check known limits. [Use `explain()`](geometry.md) to find the nearest change.
+
+[All guides](README.md) · [Replay measurements from a GB10](gb10.md)

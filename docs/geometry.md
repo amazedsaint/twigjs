@@ -1,14 +1,17 @@
-# How close is the next change?
+# How far can the inputs move?
 
-Two of us are going to the airport for a five-day trip. The train costs $20 each, round trip. Driving costs $10 for gas and tolls, plus $12 a day to park.
+Two people are planning a five-day trip. A round trip to the airport by train costs $20 each. Driving costs $10 plus $12 per parking day. A friend might join them. They might also come home a day early.
 
-Take the train. It's $40 against $70.
+| People | Days | Train | Drive | Cheaper |
+| ---: | ---: | ---: | ---: | --- |
+| 2 | 5 | $40 | $70 | Train |
+| 3 | 5 | $60 | $70 | Train |
+| 2 | 4 | $40 | $58 | Train |
+| 3 | 4 | $60 | $58 | Drive |
 
-Now a friend wants to come along. Three tickets cost $60, so the train still wins. What if the two of us shorten the trip to three days instead? Driving drops to $46, still more than the two tickets.
+Either change alone leaves the train cheaper. Together they erase a $30 lead and put the car ahead by $2.
 
-Take the friend *and* shorten the trip and it's $60 by train against $46 by car. That's why the result of `explain()` has both `ranges` and `radius`.
-
-Run [airport.ts](../examples/airport.ts) with `node examples/airport.ts`. At the original two people and five days, `trip.explain()` returns
+After [setup](../README.md#quick-start), run `node examples/airport.ts`. The [example](../examples/airport.ts) allows one to five passengers and one to fourteen parking days. Train is row 0 and car is row 1. Here's `trip.explain()` for the original plan.
 
 ```js
 {
@@ -19,56 +22,48 @@ Run [airport.ts](../examples/airport.ts) with `node examples/airport.ts`. At the
 }
 ```
 
-The closest reversal takes one extra passenger and one fewer day. Driving wins by $2. TwigJS measures the distance by **the largest change on any one input**. Both changed by one, so the distance is one. The largest radius guaranteed to keep the train cheaper is therefore zero.
+**Read each range separately.** With five days fixed, the train wins for one to three people. With two passengers fixed, it wins for three to fourteen days.
 
-Think of drawing a square on graph paper with the original trip at its center. The radius is how far you can stretch the square before it contains a point where another option wins. Ignore points outside the domain. With more inputs the same rule applies along each axis.
+**Use the radius when both inputs can move.** Distance is the largest change on any one input. Both inputs moved by one, so the `counterexample` is one step away. The largest safe radius is zero. Measuring parking in hours can change which trip counts as nearest.
 
-- `ranges` tells you where the answer holds when only one input moves.
-- `counterexample` gives one of the nearest points that changes the answer. Several can be equally close.
-- A radius of `Infinity` means the same candidate wins everywhere in the box. Unsupported scores report null for both the radius and the ranges. JSON converts Infinity to null, so check before serializing.
-
-One tick on each axis counts equally. If a parking day becomes 24 hourly ticks, a different change may be nearest. Pick units that match what a person can actually adjust.
-
-For a case with more room to move, [the delivery example](../examples/dispatch.ts) starts at rates of 6 and 6. Both can rise to 8. At 9 and 9 another route wins.
+A radius of `Infinity` means the winner holds everywhere in the domain. A `null` radius means TwigJS couldn't compute bounds. Check before serializing because JSON writes both as `null`.
 
 ## Finding the nearest reversal
 
-Negate scores for a maximum. For minimum costs of the form $a_i + b_i^T p$, let $w$ be the current winner. Challenger $j$ beats it if a displacement $u$ satisfies
+An extra passenger adds $20 to the train fare. One fewer parking day saves $12. Together they close a gap of up to `20 + 12 = 32` dollars. For larger moves, stop each input at its domain limit.
 
-$$(b_w-b_j)^T u > s_j, \qquad s_j = f_j(p)-f_w(p)-[j<w].$$
+For minimum costs $f_i(p)=a_i+b_i^T p$, let $w$ be the current winner. Negate scores for a maximum. A rival $j$ overtakes $w$ after a move $u$ exactly when
 
-The bracket $[j<w]$ is 1 if the challenger comes first in the array and 0 otherwise. Scores are integers, so subtracting one gives that earlier row the tie. Call the slope difference $d$. For coordinate $k$, let $m_k$ be the remaining room to the upper bound when $d_k$ is positive, or to the lower bound when it is negative. The greatest possible left side within radius $r$ is
+$$d^T u > s_j, \qquad d=b_w-b_j, \qquad s_j=f_j(p)-f_w(p)-[j<w].$$
+
+The bracket is 1 when $j$ comes first in the array, 0 otherwise. Because scores are integers, subtracting one lets the earlier row win a tie.
+
+For input $k$, let $m_k$ be the distance to the upper limit if $d_k>0$ or the lower limit otherwise. Each input can move independently, so the largest gain within radius $r$ is
 
 $$G_j(r)=\sum_k |d_k|\min(r,m_k).$$
 
-Each coordinate can move independently toward its favorable face. The maximum is attained on the integer grid. The function is monotone, so a binary search finds the first radius that lets this challenger win. Use the smallest such radius across challengers, then subtract one for the safe radius. The SDK evaluates all candidates at the witness because some other candidate might beat the challenger there.
+This gain never decreases. Binary search finds the first integer $r$ with $G_j(r)>s_j$. At the smallest such distance across rivals, TwigJS checks every row at the new point to find the actual winner. The safe radius is one less than this distance.
 
-A normal `winner()` call can use a cheaper inner cube. It never treats separate single-axis ranges as a joint guarantee. `explain()` computes the exact clipped result. The cache stays centered on the point that was analyzed. Moving the center on every hit would eventually allow a series of small changes to cross a boundary unnoticed.
+`winner()` can use a smaller safe radius for reuse. It keeps the center fixed. Moving it on every cache hit could let a series of small steps cross the boundary.
 
 ## Checking an asymmetric box
 
-The [warehouse scanner](processors.md) starts at 24 ms of network delay and 8 ms of queue time. Its operating limits are 20–29 ms on the network and 7–10 ms in the queue. At the slowest corner, remote processing takes $9+29+10=48$ ms. That ties the device, and the remote row comes first. Extend the queue limit by a millisecond and `stability` returns the corner $(29,11)$ where the device wins.
+Use `stability(box)` when you already know the limits. In the [scanner example](processors.md), the network takes 20 to 29 ms and the queue adds 7 to 10 ms. With 9 ms of processing the worst remote time is `9 + 29 + 10 = 48` ms. Remote comes first and keeps the tie with the device. Allow 11 ms in the queue and the device wins at `(29, 11)`.
 
-For each rival $j$, look at the difference between the current winner's cost and the rival's. It is affine, so its maximum over the box is
+For each rival, maximize $f_w-f_j$ by taking the upper endpoint where $d_k>0$ and the lower endpoint elsewhere. A positive difference, or zero with an earlier rival, disproves stability. Each rival may need a different corner. Checking $n$ rows on $D$ axes costs $O(nD)$, regardless of how many integers lie between endpoints.
 
-$$a_w-a_j + \sum_k \max\big((b_{wk}-b_{jk})L_k, (b_{wk}-b_{jk})U_k\big).$$
-
-To reach that maximum, choose the endpoint giving the larger product on each axis. Different rivals can need different corners. If the maximum is positive, or zero with $j < w$, we have a counterexample. We check **all** rows at that corner because a third row could be the actual winner. This costs $O(kd)$ for $k$ options and $d$ inputs, even if the box contains billions of integer points.
-
-For a successful check the SDK remembers a copy of those bounds. A subsequent `winner()` call inside the box can skip the score comparisons. An unsuccessful check gives one point that changes the answer. Use `explain()` when you specifically need the closest point.
+A successful check caches a copy of the bounds. A `stable: false` result gives a point where the winner changes. For the nearest such point use `explain()`.
 
 ## The one-input case
 
-For integer rate $x$, each rival imposes a half-line
+For a single rate $x$, the winning row must satisfy one inequality per rival.
 
 $$(b_w-b_j)x \leq a_j-a_w-[j<w].$$
 
-Intersect the half-lines with the domain. A winner can occupy only one contiguous interval. Starting at the left endpoint, find the first integer at which a smaller slope beats the incumbent. Resolve simultaneous challengers by cost, then by original row index.
+Their intersection with the domain is one interval. Moving right, only a smaller slope can take over. The [builder](../src/regions.ts) scans for the first winning integer and breaks simultaneous challenges by cost, then row order.
 
-One scan per switch costs $O(kh)$ for $k$ bids and $h$ winning intervals. That works well when only a few bids win. If every bid wins somewhere, the work grows quadratically.
+For $n$ rows and $h$ winning intervals, scanning takes $O(nh)$ work. After $\max(8,\lceil\log_2 n\rceil)$ scans the builder keeps the confirmed intervals and sorts remaining eligible rows by decreasing slope. Equal slopes keep the lowest intercept, then the earliest row.
 
-TwigJS limits that first pass to $\max(8,\lceil\log_2 k\rceil)$ scans. Only smaller slopes can take over to the right, so the builder sorts the remaining eligible lines by decreasing slope. For equal slopes, keep the lowest intercept and break ties by row order. Compare each new line with the last one on the provisional schedule. If the new line wins by the time the last one would start, discard that last entry and try again. Each new entry can be pushed and popped at most once. The already verified prefix stays intact.
+If a new row wins by the start of the last provisional interval, that interval is empty. Discard it and compare again. Each entry can be added and removed at most once. Even a one-integer tie survives if it wins by row order. With sorting, the worst case is $O(n\log n)$ time and $O(n)$ space. [Stress test results](../BENCHMARKS.md) · `npm run bench:intervals`
 
-With an $O(k\log k)$ sort, the worst case is $O(k\log k)$ work and $O(k)$ memory. An option that wins a tie at just one integer still gets its own interval. [See the stress test](../BENCHMARKS.md).
-
-These are familiar ideas from [kinetic data structures](https://jeffe.cs.illinois.edu/teaching/datastructures/2006/notes/11-kineticds.pdf). The engineering question here is when it pays to find those intervals by reading ordinary code.
+[All guides](README.md) · [Use the vector API](api.md#several-inputs-for-one-list)

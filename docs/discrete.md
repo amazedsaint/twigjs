@@ -1,21 +1,12 @@
-# Should we pack the sensor readings?
+# When should a radio pack its readings?
 
-A radio gets 450 microseconds per frame. It fits eight readings. If we spend 180 microseconds removing the padding from each batch, we can squeeze twelve readings into a frame.
+A frame takes 450 µs in this example. It holds eight raw readings or twelve packed ones. Packing costs 180 µs per batch.
 
-Imagine a 1,000 µs deadline. These are example numbers, so you can work out what happens on a scrap of paper.
+At nine readings, packing saves a whole frame. At thirteen, both formats need two frames and packing wastes 180 µs. A single cutoff would miss that second switch.
 
-| Readings | Send as is | Pack first | What to do |
-| ---: | ---: | ---: | --- |
-| 8 | 450 µs | 630 µs | Send as is |
-| 9 | 900 µs | 630 µs | Pack first |
-| 13 | 900 µs | 1,080 µs | Send as is |
-| 17 | 1,350 µs | 1,080 µs | Neither fits |
+## Give each batch 1,000 µs
 
-One more reading can cost an entire frame. The raw format loses at nine and comes back at thirteen. That's why a single cutoff won't work here.
-
-## Try it
-
-After [building TwigJS](../README.md#run-the-example), run `node examples/packet-batching.ts`. Here is the part that calculates the ranges. Each call to the score function describes just one format at one batch size. Return `null` to rule it out.
+Use `compileDiscrete` to try every batch size. Return a time in microseconds for each format, or `null` if it misses the deadline. The fastest eligible format wins. The first row keeps a tie.
 
 ```ts
 import { compileDiscrete } from '@twigjs/decision'
@@ -42,11 +33,11 @@ for (const { lo, hi, winner } of batch.intervals()) {
 17 24 too late
 ```
 
-Try changing `1000` to `1100`. Packing gets the 17–24 range back because two frames plus setup take 1,080 µs.
+At 17 readings even the packed batch takes `180 + 2 × 450 = 1,080` µs. `batch.winner(17)` returns `null`. Asking for 25 throws because the table ends at 24.
 
 ## What it costs
 
-Here the entire table costs 48 calls to the scoring function. That's two formats at each of 24 batch sizes, including sizes where neither works. `batch.winner(9)` returns row 1. `batch.winner(17)` returns `null`. Asking for 25 throws because we only built the table through 24.
+Trying two formats at 24 batch sizes takes 48 score calls up front. Lower the packing cost to 100 µs and 17 readings fit exactly. Replacing the rows runs all 48 calls again.
 
 ```ts
 const quicker = [formats[0], { ...formats[1], setup: 100 }]
@@ -55,12 +46,8 @@ console.log(batch.winner(17)) // 1
 console.log(batch.evaluations) // 96
 ```
 
-`replace` evaluates the whole table again. That can easily cost more than a loop if the radio settings change frequently. [We timed both](../BENCHMARKS.md#radio-batches).
+[Each build](api.md#small-integer-tables) allows up to 1,000,000 signed 32-bit inputs and 2,000,000 calls. Scores must be safe integers or `null`. For a tight loop, `copyTable()` gives a snapshot. Read slot `count - 1` here because the domain starts at 1. A gap is `-1`. Refresh the copy after `replace`.
 
-## When to use it
+After [setup](../README.md#quick-start), run `node examples/packet-batching.ts`. The [script](../examples/packet-batching.ts) also checks `compileScore`, which runs `Math.ceil` on demand and returns no bounds. For occasional reads, calculate the time directly. In [our radio benchmark](../BENCHMARKS.md#radio-batches) that beat building a table for 20 reads. For a real frame format, see [CAN FD](can.md).
 
-`compileDiscrete` works with rounding and conditionals because it runs your function on every input in the range. You have to opt in. With the same `Math.ceil`, [`compileScore`](recognition.md) just runs the function when asked and reports no bounds.
-
-For a small table that you'll read repeatedly, `copyTable()` gives you a typed array. Subtract the lower endpoint from your input before indexing it. In this example nine readings use slot eight. A missing choice is stored as `-1`. Take a new copy after replacing the formats.
-
-See the [input limits](api.md#small-integer-tables) or follow a real frame format in [the CAN FD guide](can.md).
+[All guides](README.md) · [Table limits and return values](api.md#small-integer-tables)

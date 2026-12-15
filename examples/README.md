@@ -1,103 +1,95 @@
 # Examples
 
-Run these from the root of the checkout with Node 22.18+ or Node 24.
+[Build TwigJS](../README.md#quick-start) once. From the repository root, try a single file or a whole topic.
 
 ```sh
-npm ci
-npm run build
-node examples/flyers.ts
+node examples/walk-or-bus.ts
+npm run cases -- robotics
 ```
+
+`npm run cases` runs the 23 programs grouped by topic below. `npm run examples` runs all 46. If you change the inputs, update the expected answers in the scripts too.
 
 ## Start small
 
-| Run this | What to look for |
+| Run with `node examples/…` | Look for |
 | --- | --- |
-| [`node examples/flyers.ts`](flyers.ts) | Both shops charge $9 for 50 flyers. At 51, the press saves 12¢. |
-| [`node examples/walk-or-bus.ts`](walk-or-bus.ts) | Wait seven minutes and the bus saves you a minute. At eight, you might as well walk. |
-| [`node examples/groceries.ts`](groceries.ts) | Try the free delivery cutoff with $45.99 and $46 in the cart. |
-| [`node examples/rail-pass.ts`](rail-pass.ts) | The discount card pays for itself after 12 rides. An unlimited pass first wins at 33. |
+| [walk-or-bus.ts](walk-or-bus.ts) | At eight minutes the bus ties walking. Which wins? |
+| [flyers.ts](flyers.ts) | Change the press setup fee from 600 to 960 cents. |
+| [groceries.ts](groceries.ts) | Compare delivery at $45.99 and $46. |
+| [rail-pass.ts](rail-pass.ts) | A discount card wins at 13 rides. At 33, buy the pass. |
+| [airport.ts](airport.ts) | Add a passenger and park one fewer day. Driving now saves $2. |
+| [storage.ts](storage.ts) | With rounded fees, one vendor wins at 50 and 101 GB but loses at 51. |
 
-[The getting started guide](../docs/README.md) works through the bus and coffee examples.
+[Walk through the first examples](../docs/README.md) · [Why a range can be missing](../docs/recognition.md)
 
-## What does a hedge cost?
+## Run by topic
 
-Run `npm run cases -- quant` after building. For the interactive version, start `npm run play` and open [the Treasury calculator](http://127.0.0.1:8080/examples/playground/quant.html).
+### What does a hedge cost?
 
-| Program | What to try |
+`npm run cases -- quant` · [Guide](../docs/quant.md) · [Treasury data](data/treasury.md)
+
+| File | Question |
 | --- | --- |
-| [fx-invoice.ts](fx-invoice.ts) | Change the cost of covering a €100,000 bill. See why the choice changes at $667. |
-| [hedge-fees.ts](hedge-fees.ts) | At $2 the best choice is to reduce. Raise the fee to $4 and holding wins again. |
-| [treasury-hedge.mjs](treasury-hedge.mjs) | Check nine hedge choices against all 248 rate changes in [the Treasury data](data/treasury.md). |
-| [risk-cap.mjs](risk-cap.mjs) | Put a $1,000 loss cap on that book and watch the last eligible hedge disappear. |
-| [rolling-hedge.mjs](rolling-hedge.mjs) | Reveal each new move only after the hedge is chosen. Compare with always covering half. |
-| [option-stress.ts](option-stress.ts) | Remove the middle price from the test set and see the wrong choice win. |
+| [fx-invoice.ts](fx-invoice.ts) | Why does the choice for a €100,000 invoice change at $667? |
+| [hedge-fees.ts](hedge-fees.ts) | Why reduce at $2 and hold again at $4? |
+| [treasury-hedge.mjs](treasury-hedge.mjs) | Do nine extreme days give the same answer as all 248 moves? |
+| [risk-cap.mjs](risk-cap.mjs) | When does a $1,000 loss cap rule out every hedge? |
+| [rolling-hedge.mjs](rolling-hedge.mjs) | Does updating daily beat always covering half? |
+| [option-stress.ts](option-stress.ts) | What goes wrong when you drop the middle price? |
 
-The [guide](../docs/quant.md) shows the arithmetic. The fees and positions are illustrative.
+### The shuttle
 
-## The shuttle
+`npm run cases -- robotics` · [Recorded simulations](../docs/robotics.md) · [Rerun the physics](isaac/README.md)
 
-Run `npm run cases -- robotics`.
-
-[robot-shuttle.mjs](robot-shuttle.mjs) reads the times we got from Isaac Lab and MuJoCo. The line to look for in the output is `47–48 → 90`. If you tried the shuttle with 45 heavy jobs and again with 50, you'd miss that setting altogether.
-
-[robot-overshoot.mjs](robot-overshoot.mjs) uses the same runs. This time there's a limit on how far the carriage can travel past the target. Try changing the list of limits at the bottom of the file.
-
-[robot-regret.mjs](robot-regret.mjs) compares every eligible gain against the best one for each simulation. Run it to see why the switch moves from 41 heavy jobs to 44.
-
-For the browser version, start `npm run play` and open [the shuttle](http://127.0.0.1:8080/examples/playground/shuttle.html). **Show the disagreement** takes you to the one workload where the two engines picked different settings. We kept [the four samples around the cutoff](../docs/robotics.md) and the [scripts to rerun the physics](isaac/README.md).
-
-The robotics command also runs two short examples with made-up travel times and distances.
-
-- [robot-picking.ts](robot-picking.ts) sends a tote to packing. Try extending the lift wait by a second. Whether the robot should switch aisles depends on how busy the crossing is.
-- [robot-inspection.ts](robot-inspection.ts) books the robot's usual dock for another crew. The planner still returns row 2. Print the dock address before and after the booking.
-
-## Sensor and camera data
-
-Run `npm run cases -- hardware`. You don't need any of the devices to run these examples.
-
-| File | What it checks |
+| File | What to try |
 | --- | --- |
-| [imu-fifo.ts](imu-fifo.ts) | [How many packets fit](../docs/imu.md) when the oldest reading can be 840 µs old |
-| [can-telemetry.ts](can-telemetry.ts) | [Why seven readings then three](../docs/can.md) beats filling the first CAN FD frame |
-| [gb10-depth.mjs](gb10-depth.mjs) | [Which CPU and GPU choices held up](../docs/gb10.md) in a second run on a GB10 |
-| [firmware-header.mjs](firmware-header.mjs) | [How to put the sensor schedule in firmware](../docs/firmware.md) |
+| [robot-shuttle.mjs](robot-shuttle.mjs) | Compare 45 and 50 heavy sets. Then try 47 to see the setting you missed. |
+| [robot-overshoot.mjs](robot-overshoot.mjs) | Limit travel past the stop to 10 mm. |
+| [robot-regret.mjs](robot-regret.mjs) | Compare runs to see why the switch moves from 41 to 44. |
+| [robot-picking.ts](robot-picking.ts) | Add a second to the lift wait. Check both aisles. |
+| [robot-inspection.ts](robot-inspection.ts) | Reserve the usual dock. Row 2 still wins, at a new address. |
 
-## A few files worth opening
+### Sensor and camera data
 
-If you want a small example of `compile`, start with [rail-pass.ts](rail-pass.ts). It's a `reduce` over three fares. The rider entered 18 trips. The program can tell you when to buy an unlimited pass without changing the trip count on the quote.
+`npm run cases -- hardware` runs offline.
 
-For `compileVector`, try [airport.ts](airport.ts). Bringing a friend still leaves the train cheaper. So does coming home a day early. Do both and you'd save $2 by driving.
-
-To see a fallback, run [storage.ts](storage.ts) with `node examples/storage.ts`. The same vendor wins at 50 GB and 101 GB. At 51 GB it loses. The code uses `Math.ceil`, so TwigJS leaves the comparison alone. See [the parser notes](../docs/recognition.md).
-
-## Run a set of examples
-
-`npm run cases` runs 23 programs. The [worked calculations](../docs/applications.md) include the assumptions and the checks.
-
-| Command | Files |
+| File | Guide |
 | --- | --- |
-| `npm run cases -- quant` | The six [hedge examples](#what-does-a-hedge-cost) |
-| `npm run cases -- robotics` | The shuttle and warehouse programs |
-| `npm run cases -- hardware` | Wrist sensor, CAN FD, GB10 and the C header |
-| `npm run cases -- web` | [Indexing a catalog](search-index.ts) and [sending inventory changes](dashboard-refresh.ts) |
-| `npm run cases -- biology` | [Reviewing penguin records](penguin-review.mjs) and [choosing two bird survey sites](bird-survey.ts) |
-| `npm run cases -- simulations` | [Spacing checkpoints](simulation-checkpoints.ts) and [scheduling a parcel pickup](simulation-events.ts) |
-| `npm run cases -- business` | [Ordering sandwiches](inventory-order.ts) and [splitting deliveries](order-fulfillment.ts) |
+| [imu-fifo.ts](imu-fifo.ts) | [Read a wrist sensor within 840 µs](../docs/imu.md) |
+| [can-telemetry.ts](can-telemetry.ts) | [Split ten readings across two CAN FD frames](../docs/can.md) |
+| [gb10-depth.mjs](gb10-depth.mjs) | [Replay two GB10 depth filter runs](../docs/gb10.md) |
+| [firmware-header.mjs](firmware-header.mjs) | [Generate a C header](../docs/firmware.md) |
 
-While `npm run play` is running you can also try [shipping quotes](http://127.0.0.1:8080/), [remote inference](http://127.0.0.1:8080/examples/playground/edge.html) or the [penguin records](http://127.0.0.1:8080/examples/playground/birds.html). On the last page compare records 110 and 112. One match changes at a single point on the grid. The other disagrees with the field record everywhere on it.
+### More applications
+
+| Command | Examples |
+| --- | --- |
+| `npm run cases -- web` | [Index a catalog](search-index.ts) or [send inventory changes](dashboard-refresh.ts) |
+| `npm run cases -- biology` | [Review penguin records](penguin-review.mjs) or [choose bird survey sites](bird-survey.ts) |
+| `npm run cases -- simulations` | [Space checkpoints](simulation-checkpoints.ts) or [schedule a parcel pickup](simulation-events.ts) |
+| `npm run cases -- business` | [Order sandwiches](inventory-order.ts) or [split deliveries](order-fulfillment.ts) |
+
+[Check the calculations](../docs/applications.md)
+
+## In the browser
+
+Run `npm run play` and open a local page.
+
+- [Hedges](http://127.0.0.1:8080/examples/playground/quant.html) · Move the fee from $40 to $41.
+- [Shuttle](http://127.0.0.1:8080/examples/playground/shuttle.html) · Click **Show the disagreement**.
+- [Penguins](http://127.0.0.1:8080/examples/playground/birds.html) · Compare records 110 and 112.
+- [Shipping](http://127.0.0.1:8080/) · Change the delivery rate.
+- [Remote inference](http://127.0.0.1:8080/examples/playground/edge.html) · Vary the network delay.
 
 ## More scripts
 
-Run a file directly, for example `node examples/compression.mjs README.md`. That one measures a gzip round trip on your own machine. The file stays local.
+Run a file directly. For example, `node examples/compression.mjs README.md` times a gzip round trip on your machine.
 
-| If you're working on… | Try |
+| Topic | Files |
 | --- | --- |
-| Controllers and devices | [Sensor sleep modes](sensor-sleep.ts), [batching radio frames](packet-batching.ts), [local or remote inference](edge-inference.ts) |
-| Network transfers | [Choosing a mirror](download-mirror.ts), [compression](compression.mjs), [video quality](video-quality.ts) |
-| Images and video | [CPU or GPU thumbnails](gpu-batch.ts), [gallery layout](gallery.ts), [a reusable buffer for 120 clips](bulk.ts) |
-| Updating a price on screen | [Print orders](print-shops.ts), [after-school care](after-school.ts), [80 products shrinking to one detail view](activity.ts) |
-| Shipping | [Freight quotes](demo.ts), [weight tiers](shipping-tiers.ts), [dispatch routes](dispatch.ts) |
-| Prices near a cutoff | [Rounding a 30-cent bill](exact-money.ts), [free grocery delivery](groceries.ts), [reserved cloud hours](cloud-hours.ts) |
-| A tie | [Walk or wait for the bus](walk-or-bus.ts) |
-
-`npm run examples` runs all 46. Several scripts assert specific outcomes, so if you change the inputs, check the assertions too.
+| Devices | [Sensor sleep](sensor-sleep.ts) · [Radio packets](packet-batching.ts) · [Edge inference](edge-inference.ts) |
+| Transfers | [Mirror selection](download-mirror.ts) · [Compression](compression.mjs) · [Video quality](video-quality.ts) |
+| Media | [Thumbnail batches](gpu-batch.ts) · [Gallery layout](gallery.ts) · [Buffer reuse for 120 clips](bulk.ts) |
+| Price updates | [Print shops](print-shops.ts) · [After-school care](after-school.ts) · [80 products to one detail view](activity.ts) |
+| Shipping | [Freight](demo.ts) · [Weight tiers](shipping-tiers.ts) · [Dispatch](dispatch.ts) |
+| Billing | [Rounding 30 cents](exact-money.ts) · [Reserved cloud hours](cloud-hours.ts) |

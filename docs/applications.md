@@ -1,182 +1,117 @@
 # Notes on the examples
 
-These are the calculations behind `npm run cases`. The [example index](../examples/README.md) lists the individual commands. We used physics simulations for the shuttle, field records for the penguins and a DGX Spark for the depth frames. The [quant examples](quant.md) use historical Treasury yields with made-up positions. The remaining inputs are illustrative.
+After [setup](../README.md#quick-start), run `npm run cases` or pick a section below. See the [example index](../examples/README.md) to run one file at a time. The inputs are illustrative unless we link to measurements or records.
+
+For the [hedging examples](quant.md), run `npm run cases -- quant`. The Treasury yields are historical. The positions are fictional.
 
 ## Hardware
 
-Run `npm run cases -- hardware` to replay the [CPU and GPU timings](gb10.md) and print the [wrist sensor schedule](imu.md). The [CAN FD example](can.md) tries every way to split a batch of ten readings. The [firmware example](firmware.md) prints a complete C header.
+`npm run cases -- hardware` replays [depth frames timed on a DGX Spark](gb10.md). The fastest path by median time stayed the same at 10 of 11 resolutions on a second run.
+
+For a device with a deadline, see why [splitting ten readings 7 + 3](can.md) takes 474 µs, or follow the [wrist sensor schedule](imu.md) into a [C header](firmware.md).
 
 ## Robotics
 
-For the shuttle programs, see [how to pick a setting across runs](robotics.md#choosing-a-setting-when-the-runs-disagree), [why the simulators disagreed](robotics.md) and [what happens with a 10 mm overshoot limit](robotics.md#overshoot).
+`npm run cases -- robotics` replays the [shuttle simulations](robotics.md). Try the [10 mm overshoot limit](robotics.md#overshoot) or [choose one setting across runs](robotics.md#choosing-a-setting-when-the-runs-disagree). The two warehouse examples below use made-up trips.
 
 ### The lift or the west aisle?
 
-[Warehouse trip planner](../examples/robot-picking.ts)
+The [picker](../examples/robot-picking.ts) takes $39 + L$ seconds via the east lift, $42 + 2C$ via the west aisle or 65 on the bypass. It waits $L$ seconds for the lift and $C$ at each crossing. Give the crossings separate inputs if the waits can differ.
 
-The route to packing usually goes east, via the lift. A robot going west has to cross the same busy aisle twice. It can also take a 65-second detour and avoid both waits.
-
-We sum the fixed legs once and count how often each wait appears in the trip log. With lift wait $L$ and the same wait $C$ at each crossing, the route times in seconds are
-
-$$T_E=39+L,\qquad T_W=42+2C,\qquad T_B=65.$$
-
-For a live estimate, pass the current waits to `pick.setInputs`. For a dispatch rule that can cover several estimates, check the entire range with `pick.stability({ lift: [8, 11], crossing: [4, 8] })`.
-
-East takes at most 50 seconds in that range and West takes at least 50. East comes first in the route list, so it wins all 20 pairs, including the tie. Raise the lift limit to 12 seconds. Only $(L,C)=(12,4)$ changes the answer. West takes 50 seconds and East takes 51.
-
-We replayed every leg for the 861 whole-second wait pairs in $[0,40]\times[0,20]$. If the two aisle waits can differ, give each its own input. Multiplying a single wait by two assumes they move together.
+For lift waits of 8–11 seconds and crossings of 4–8, east takes at most 50 seconds. West takes at least 50. East wins ties. Extend the lift wait to 12 and `stability` finds the one exception. With a 4-second crossing, west takes **50 seconds against 51**. The script replays all 861 pairs of whole-second waits, 0–40 for the lift and 0–20 for the crossing.
 
 ### Someone booked the 80 m dock
 
-[Rail inspection schedule](../examples/robot-inspection.ts)
+The [inspection robot](../examples/robot-inspection.ts) returns to its dock after each visit. It has eight jobs booked and $n$ extra stops at 117 m. Each extra round trip from dock $d$ adds $2|117-d|$ meters.
 
-A robot returns to its dock after every job. Eight stops are already booked, with $n$ more at the 117 m mark. For a dock at $d$, each visit to $s$ adds $2|s-d|$ meters. Store the distance for the scheduled stops in `booked` and one extra round trip in `perExtra`.
+| Dock | Travel in meters | Extra jobs where it wins |
+| ---: | ---: | ---: |
+| 0 m | $352 + 234n$ | 0–1 |
+| 40 m | $460 + 154n$ | 2–5 |
+| 80 m | $932 + 74n$ | 6–9 |
+| 120 m | $1568 + 6n$ | 10–24 |
 
-| Dock position | Total travel in meters | Wins with every dock available |
-| --- | ---: | ---: |
-| 0 m | $352+234n$ | 0–1 extra jobs |
-| 40 m | $460+154n$ | 2–5 |
-| 80 m | $932+74n$ | 6–9 |
-| 120 m | $1568+6n$ | 10–24 |
-
-With eight extra jobs, the 80 m dock gives 1,524 m. When another team books it, `shift.replace(0, remaining)` installs the shorter list. Log the index and you'll see `2` both times. Log the dock position and you'll see it move to 120 m. Looking up the new index in the old list would hide 92 m of extra travel.
-
-The script adds up the round trips with and without that dock for 0 through 24 extra jobs.
+At eight extra jobs, removing the 80 m dock raises travel from 1,524 to 1,616 m. **The winning index stays 2.** After `shift.replace(0, remaining)`, look up that index in `remaining` to get the 120 m dock.
 
 ## Biology
 
+Run `npm run cases -- biology`. To explore the records, start `npm run play` and open the [field notebook](http://127.0.0.1:8080/examples/playground/birds.html).
+
 ### Two penguins worth looking at
 
-[Audit](../examples/penguin-review.mjs) · [Distance calculation](../examples/playground/penguin-model.js) · [Data and credits](../NOTICE.md)
+The [audit](../examples/penguin-review.mjs) finds the closest species profile by bill length and depth. Vary each by ±0.5 mm in 0.1 mm steps. This gives 121 points per bird. Row numbers start at 1 after the [CSV header](../examples/data/penguins.csv).
 
-Open [the notebook](http://127.0.0.1:8080/examples/playground/birds.html) with `npm run play` running. On record 110 it's possible to change the suggested species by editing the measurements slightly. On 112 you can try every point in the grid and still get the wrong match.
+- **Row 110** matches Adélie at 120 points. Move both measurements from 43.2 × 19.0 mm to 43.7 × 18.5 mm and Gentoo wins. Moving either measurement alone misses the change.
+- **Row 112** matches Chinstrap at every point. The field record says Adélie. Reviewing only unstable matches would miss this disagreement and ten others.
 
-Of the 344 [Palmer penguin records](../examples/data/penguins.csv), two lacked bill measurements. We used the 223 complete pairs from 2007 and 2008 to compute these means, rounding each to 0.1 mm. We held out the 119 pairs from 2009.
+The [model](../examples/playground/penguin-model.js) averages 223 complete records from 2007–08 and checks 119 from 2009. It skips two incomplete records. In integer tenths of a millimeter, the squared distance from $(x,y)$ to profile $(a,b)$ includes $x^2+y^2$ for every species. Drop that common term and `compileVector` can compare $a^2+b^2-2ax-2by$.
 
-| Species | Earlier records | Bill length | Bill depth |
-| --- | ---: | ---: | ---: |
-| Adélie | 99 | 38.7 mm | 18.5 mm |
-| Chinstrap | 44 | 48.7 mm | 18.5 mm |
-| Gentoo | 80 | 47.0 mm | 14.8 mm |
-
-We store measurements as integer tenths of a millimeter. For an observation $(x,y)$ and a profile $(a,b)$, the squared distance is
-
-$$(x-a)^2+(y-b)^2 = x^2+y^2 + a^2+b^2-2ax-2by.$$
-
-Before calling `compileVector`, we drop $x^2+y^2$ because every profile gets the same amount. We store $a^2+b^2$ as `norm` on each profile. The remaining score is linear in the measurements plus a constant. Ties go to the first profile in table order.
-
-For each held-out bird, `closest.setInputs` sets the observed length and depth. `closest.stability` checks a box extending 0.5 mm either way on both axes. We chose this window to study sensitivity. Your instrument may have a different tolerance.
-
-The audit also calculates the original squared distances at each 0.1 mm step. That's 121 pairs per bird and **14,399 comparisons** in all.
-
-| Result on the grid | Matches the recorded species at the center | Disagrees at the center | Records |
-| --- | ---: | ---: | ---: |
-| Same profile throughout | 90 | 11 | 101 |
-| At least one change | 4 | 14 | 18 |
-
-The record numbers are CSV rows, counting from one after the header.
-
-- **Row 110** measures 43.2 × 19.0 mm. Adélie wins at 120 of the 121 points. At 43.7 × 18.5 mm, Adélie and Chinstrap each score 2,500 in squared distance. Gentoo wins with 2,458. Changing either coordinate alone would miss it.
-- **Row 112** says Adélie. Chinstrap is closest at every point. A review queue that only shows unstable results would miss this disagreement and ten others.
-
-In a review UI, keep “sensitive to measurement changes” separate from “disagrees with the field record.” Stability alone can't tell you which species the observer saw.
+The script checks all 14,399 points against the full distances. We chose ±0.5 mm to test sensitivity. Use your instrument's tolerance in the field. [Data credits](../NOTICE.md)
 
 ### A bird survey cut short by an hour
 
-[Survey planner](../examples/bird-survey.ts)
+The [survey planner](../examples/bird-survey.ts) counts each species once across two sites. Watch-list species earn $w$ points each. Others earn one.
 
-The team can revisit two sites. On these fictional checklists each watch-list species earns $w$ points and every other species earns one. Count each species once, even if both sites recorded it.
-
-The planner takes the union of each pair of checklists once. It passes two lists of eligible pairs to `compileScore` with `kind: 'max'`. The six-hour list is group 0 and the five-hour list is group 1. Changing the weight with `survey.setRate(w)` updates both comparisons.
-
-With six hours available, eight pairs fit. Grove and Lake score $11+w$. Reeds and Fen score $5+4w$. At $w=2$ four pairs tie at 13 and Grove and Lake come first in the list. At $w=3$ Reeds and Fen win with 17. With five hours, neither pair fits. Lake and Hill win through weight 3 and Fen and Hill take over at 4.
-
-As a cross-check, the script looks up each species on both checklists for every pair of sites that fits the schedule, for weights 1 through 12.
+With six hours, Grove + Lake score $11+w$ and Reeds + Fen score $5+4w$. At weight 2 they tie at 13. Grove + Lake come first. At 3, Reeds + Fen win with 17. With five hours neither trip fits. Lake + Hill win through weight 3, then Fen + Hill take over.
 
 ## Simulations
 
+Run `npm run cases -- simulations`.
+
 ### The 41st jump in a replay
 
-[Checkpoint planner](../examples/simulation-checkpoints.ts)
+The [viewer](../examples/simulation-checkpoints.ts) has 600 frames. Saving every 30 frames instead of every 60 costs ten extra writes at 120 ms each. Frame zero is free either way.
 
-The viewer has 600 frames. Frame zero is free. Each additional save costs 120 ms, and replaying a frame costs 2 ms. Loading a checkpoint costs the same for all policies.
+Assume each target frame is equally likely. With a save every 60 frames, replay takes 0–59 steps. At 2 ms per step, that averages 59 ms. Saving every 30 frames cuts the average to 29 ms. The **1,200 ms** spent writing saves **30 ms per jump**. At 40 jumps the plans tie. At 41 the closer checkpoints pay off.
 
-For spacing $h$ that divides 600, a uniformly chosen target needs between 0 and $h-1$ replay steps, each equally likely. The mean replay cost per jump is $2(h-1)/2=h-1$ ms. The score for $n$ jumps is
-
-$$120(600/h-1)+n(h-1).$$
-
-Pass one row per spacing to `compileScore`. Read `viewer.intervals(0)` to pick a policy for the expected number of jumps. At 40 jumps, spacings 60 and 30 tie at 3,440 ms. The viewer prefers fewer saves. At 41 jumps the costs are 3,499 and 3,469 ms. Saving every 30 frames pays off.
-
-This comparison includes the initial cost of writing checkpoints. If you've already saved them, that cost is sunk. If users mostly scrub the last few frames, recompute `seekMs` with weights from their actual targets.
-
-We checked the mean by visiting all 600 targets for each of five policies, then compared the plans for 0 through 300 jumps.
+The viewer checks every target. If users mostly scrub the last few frames, weight the average by actual seeks.
 
 ### A cart arrives three seconds late
 
-[Event simulator](../examples/simulation-events.ts)
+The [parcel room](../examples/simulation-events.ts) uses one label every two seconds and fills a tote slot every three. With 13 labels and nine slots left, labels run out at 26 seconds and the tote fills at 27. The cart arrives at 24 seconds. Delay it to 27 with `room.replace(delayed)` and labels run out first.
 
-One station uses a label every two seconds. Another fills a tote slot every three seconds. With 13 labels and 9 slots left, their depletion times are 26 and 27 seconds. A cart due in 24 seconds arrives first.
-
-Pass the stock counts to `room.setInputs`. The cart's arrival time lives on its event row. Delay the cart by three seconds with `room.replace(delayed)` and labels run out first, at 26 seconds.
-
-The independent simulation ticks once per second. It checks the cart before labels and labels before the tote on ties, following the same priority as the row order. Both implementations agree on the first event and its time for 300 starting states under each arrival time. A full simulator would then advance the clock and reschedule the affected events.
+A second simulation ticks once a second and checks the first event across 300 starting states per arrival time. The cart wins ties, then labels take priority over the tote.
 
 ## Web apps
 
+Run `npm run cases -- web`.
+
 ### How many filters before a catalog refresh?
 
-[Product filters](../examples/search-index.ts)
+For $q$ queries before the next refresh, [scanning six products](../examples/search-index.ts) takes $6q$ lookups. Building a tag index takes 18 lookups and seven inserts, then one lookup per query. Both plans take 30 calls at five queries. **The index wins at six.**
 
-A shopper taps one filter at a time. Should the page scan every product or build a map from tag to matching product IDs? The input $q$ is the number of queries expected **before the catalog changes**.
-
-The launch catalog has six products. A scan needs $6q$ calls to `Set.has`. Building the index takes 18 `Map.get` calls for the tag memberships and seven `Map.set` calls for the distinct tags. Each query adds one lookup. The two plans tie at five queries, with 30 calls apiece. The index wins on the sixth.
-
-Add two products, then call `search.replace(0, plans(expanded))`. The comparison becomes $8q$ against $31+q$. Now the fifth query is enough.
-
-The example counts calls for 0 through 24 queries and compares the product IDs in order, including the empty result. A `Set.has` and a `Map.set` both count as one call here. To find the actual crossover on a phone, time the two implementations on that phone.
+Add two products and the comparison becomes $8q$ against $31+q$. The index wins at five. This counts calls equally. Time the code on your device to find the actual crossover.
 
 ### An inventory patch bigger than the snapshot
 
-[Dashboard refresh](../examples/dashboard-refresh.ts) · [Integrating two wire formats](dashboard.md)
-
-Check the client's revision first. A client on revision 42 needs nothing. Send a snapshot to anyone behind revision 41. Only clients on 41 can use the patch, so those are the ones we compare sizes for.
-
-In this 90-bin inventory, revision 42 takes 920 bytes as a snapshot. An empty patch takes 33 bytes. Each edit adds 23 bytes, with a one-byte comma between edits. For $n$ edits, where $1\le n\le90$, that's $33+23n+(n-1)=32+24n$ bytes.
-
-The sender puts the snapshot first in `compileScore` so it wins ties. With 36 changes a patch saves 24 bytes. At 37 both messages take 920 bytes. At 38 the patch costs 24 bytes more.
-
-The example runs `JSON.stringify` and `TextEncoder` on both messages at every count and checks that applying the patch reconstructs the same inventory. Keep the 37-edit cutoff only while the wire format holds. A quantity growing from three digits to four changes the byte calculation. Compression can change it too.
+The [inventory sender](../examples/dashboard-refresh.ts) compares a 920-byte snapshot with an object patch of $32 + 24n$ bytes for $n$ changed bins. At 37 edits the snapshot wins a tie. [Encode edits as pairs](dashboard.md) and the cutoff moves to 74.
 
 ## Business apps
 
+Run `npm run cases -- business`.
+
 ### Another tray of sandwiches?
 
-[Inventory order](../examples/inventory-order.ts)
+A [café](../examples/inventory-order.ts) pays two dollars per sandwich and sells each for five. Unsold sandwiches expire. Demand is 43 on a quiet day or 68 on a busy one.
 
-A tray holds 12 sandwiches. The café pays two dollars apiece and sells them for five. Leftovers expire that evening. Assume demand is either 43 or 68. The café can order up to seven trays.
+Going from 48 to 60 sandwiches costs 24 dollars. On a busy day it brings in 60 dollars more, so the tray breaks even at a 40% chance of a busy day. The next tray can add only eight sales. Its break-even point is 24 divided by 40, or 60%.
 
-For each order size, compute the loss on a quiet day and a busy day. Each leftover costs two dollars and each missed sale costs three dollars of margin. For a forecast of `p` percent busy days, the score is `(100 - p) * row.quiet + p * row.busy`. Scaling expected loss by 100 keeps the calculation in integers.
-
-Ordering 60 instead of 48 costs an extra 24 dollars on a quiet day and earns an extra 36 dollars on a busy day. The two orders break even at 40%. Going from 60 to 72 costs the same extra 24 dollars but adds at most eight sales. The second tie is at 60%. The smaller order wins each tie.
-
-| Busy-day chance in whole percent | Order |
+| Busy-day forecast | Order |
 | --- | ---: |
 | 0–40% | 48 sandwiches |
 | 41–60% | 60 sandwiches |
 | 61–100% | 72 sandwiches |
 
-The forecast comes from the caller. To verify `order.intervals(0)`, the example replays 100 days for each whole percentage and compares revenue less purchases for all eight order sizes.
+Smaller orders win ties. The example checks every whole percentage by replaying 100 days of sales for each order size.
 
 ### Splitting orders between a store and a depot
 
-[Order fulfillment](../examples/order-fulfillment.ts)
+[Ship ten identical parcels](../examples/order-fulfillment.ts) from a depot or a store with eight units left. The depot charges 600 cents per parcel plus surcharge $d$. The store charges 500 cents plus $s$, a single 240-cent pickup fee and 120 cents per parcel after the fourth.
 
-The depot can fill all ten orders. The store has eight units left. Because the parcels are identical, we only need nine plans, one for each possible store count. If shipping depends on the delivery zone, the count alone may no longer determine the bill.
+At surcharges of 40 cents for the store and 30 for the depot, ship four from the store and six from the depot for **6,180 cents**. This saves $160-4(s-d)$ cents over the depot alone.
 
-The store charges 500 cents per parcel plus surcharge $s$ and a single 240-cent pickup. Each parcel beyond four adds 120 cents in labor. The depot charges 600 cents per parcel plus $d$. We include pickup and labor in each plan's `base` and pass the two surcharges as inputs to `compileVector`.
+For store fees of 30–54 cents and depot fees of 15–45, the split saves at least four cents. A fifth store parcel costs at least five cents extra. Raise the store limit to 55 and `stability` finds a tie at $(55,15)$. Both plans cost 6,150 cents. The depot wins to preserve store stock.
 
-At $(s,d)=(40,30)$, shipping four from the store and six from the depot costs 6,180 cents. Compared with the depot alone, this split saves $160-4(s-d)$ cents. Over store surcharges of 30–54 cents and depot surcharges of 15–45, the split saves at least four cents. Once you've paid for pickup, each of the first four store parcels saves $100-s+d$ cents. Each additional store parcel costs $20+s-d$ cents more than the depot, at least five cents in this range.
+Of 1,024 ways to assign ten parcels, 11 exceed the store's stock. Checking 1,013 valid assignments at 61 × 61 fee pairs gives 3,769,373 invoices to compare against the nine store counts. If parcels have different delivery zones, the count alone may no longer determine the price.
 
-Raise the store limit to 55 cents. `orders.stability` returns the only pair in the enlarged range that changes the split. At $(55,15)$ both plans cost 6,150 cents. The tie goes to the depot because the plans are ordered to preserve store inventory.
-
-A useful check here is to forget that the parcels are identical. Assign each one to the store or the depot and total the bill. Of the $2^{10}$ assignments, eleven exceed the store’s stock. Across $61^2$ surcharge pairs that gives us 3,769,373 valid invoices to compare with the nine plans.
+[All guides](README.md) · [Run an example](../examples/README.md)

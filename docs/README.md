@@ -1,43 +1,32 @@
-# Getting started with TwigJS
+# Getting started
 
-You have some options and a number that changes. TwigJS tells you which option wins and where you'd switch.
+[Build TwigJS](../README.md#quick-start) once. Run the examples below from the repository root.
 
-From a fresh terminal with Node 22.18+ or Node 24 installed, run
+## Wait for the bus or walk?
 
-```sh
-git clone https://github.com/amazedsaint/twigjs.git
-cd twigjs
-npm ci
-npm run build
-node examples/walk-or-bus.ts
-```
+Run `node examples/walk-or-bus.ts`.
 
-You should see `Wait up to 7 minutes for the bus. At 8, walk.`
+> Wait up to 7 minutes for the bus. At 8, walk.
 
-## How the bus example works
+Walking takes 23 minutes. The bus trip takes 15 minutes plus the wait. At eight minutes the routes tie. We put walking first, so it wins.
 
-The walk home takes 23 minutes. Walking to the stop takes four minutes, riding the bus takes eight and walking home from the last stop takes another three. That's 15 minutes plus however long you wait at the stop.
+[The code](../examples/walk-or-bus.ts) passes an ordinary loop to `compile`. The loop picks the fastest route. TwigJS reads the comparison and finds the wait times where that choice holds.
 
-With a six-minute wait, you'd get home in 21 minutes. At eight, both routes take 23. We listed walking first, so it wins the tie.
-
-In [the program](../examples/walk-or-bus.ts), `fastest` is an ordinary loop. It returns 0 for walking or 1 for taking the bus. TwigJS reads the comparison in that loop. These are the words you'll see in the API.
-
-| Term | In this example |
+| In the code | On the way home |
 | --- | --- |
-| Row | One route, with its fixed travel time and whether it involves waiting |
-| Group | The list of routes home. If there's just one list, its index is 0. |
-| Rate | The number that changes. Here it's minutes until the bus arrives. |
-| Domain | The wait times you want to consider, from 0 to 60 whole minutes |
-| Winner | The index of the quickest route at the current wait time |
-| Interval | A run of inputs with the same winner. The bus wins from 0 through 7. |
+| `[routes]` | One **group** of choices. Each route is a **row**. |
+| `domain: [0, 60]` | Try waits from 0 through 60 whole minutes, including both ends. |
+| `home.setRate(6)` | Set the changing input, called the **rate**, to six minutes. |
+| `home.winner(0)` | Ask about group 0. The bus is row 1. |
+| `home.intervals(0)` | The bus wins at 0–7 minutes. Walking wins at 8–60. |
 
-For a cost function you can pass directly, see [two shops quoting a print job](../README.md). To read more than one quote at a time, try [flyers and posters](planner.md).
+Already have a cost per row? Pass it to [`compileScore`](../README.md#quick-start) and TwigJS supplies the loop.
 
 ## What happens when there's a jump in the price?
 
-You have $46 of groceries in your cart. Delivery costs $6.99 unless you spend $50. A jar of coffee costs $4. Adding it takes the total from $52.99 down to $50.
+You have $46 of groceries. Delivery costs $6.99 on orders under $50. Add a $4 jar of coffee and **the bill drops from $52.99 to $50**.
 
-Try `node examples/groceries.ts`. You'll see exactly when adding the coffee saves money.
+Run `node examples/groceries.ts`. Here we use `compileDiscrete` because the delivery charge drops out all at once.
 
 ```ts
 import { compileDiscrete } from '@twigjs/decision'
@@ -50,28 +39,26 @@ const cart = compileDiscrete((extra, subtotal) => {
 console.log(cart.intervals())
 ```
 
-We used cents so every possible input is an integer. The two options are to leave the order alone (0¢ extra) or add the coffee (400¢ extra).
+The options are to add nothing or spend 400¢. We compare the totals at every cent from $0 through $100.
 
-| Subtotal | Winning index | Why |
-| --- | ---: | --- |
-| $0 to $45.99 | 0 | You'd still pay for delivery. |
-| $46 to $49.99 | 1 | The $4 jar gets you free delivery. |
-| $50 to $100 | 0 | Delivery is already free. |
+| Subtotal | Cheaper choice | Why |
+| --- | --- | --- |
+| $0–45.99 | Leave the cart alone | You still pay for delivery either way. |
+| $46–49.99 | Add coffee | You save $2.99. |
+| $50–100 | Leave the cart alone | Delivery is already free. |
 
-The delivery fee disappears in one jump. Here we asked `compileDiscrete` to try both options at all 10,001 subtotals. That's 20,002 calls before we get our first answer. For a single checkout, just compare the two totals. For a store that wants to show the entire promotion range, the [lookup table](discrete.md) gives you both endpoints.
+That took 20,002 calls up front. For one shopper, compare two totals. To show every shopper when the deal works, keep the [table](discrete.md).
 
-## Where to go next
+## Use your own data
 
-| What you're trying to do | Start here |
+| What changes? | Guide |
 | --- | --- |
-| Compare hedges at different fees | [A euro invoice](quant.md) or [a year of Treasury moves](quant.md#nine-hedges-and-a-year-of-rates) |
-| Inspect the mathematics | [How to verify an entire schedule](quant-math.md) |
-| Pick a robot setting from simulation results | [The shuttle loop](shuttle.md), then [the overshoot limit](robotics.md#overshoot) |
-| Fit a sensor read into a control cycle | [Wrist IMU](imu.md) and [C firmware](firmware.md) |
-| Fit a batch into a fixed-size packet | [Radio slots](discrete.md) or [CAN FD](can.md) |
-| Decide when to use the GPU | [Thumbnail arithmetic](processors.md) or [measurements on a GB10](gb10.md) |
-| Choose a smaller network message | [Inventory changes](dashboard.md) or [gzip](systems.md) |
-| Check a change in several inputs at once | [Driving to the airport](geometry.md) |
-| Find out why an interval is missing | [What TwigJS recognizes](recognition.md) |
+| A supplier sends a new quote | [Update the list of quotes](planner.md) |
+| Several inputs move at once | [Check a range of travel times](geometry.md) |
+| A hedge gets more expensive | [Compare scenarios](quant.md) and [verify the result](quant-math.md) |
+| A robot carries more heavy loads | [Replay a shift](shuttle.md) and [limit overshoot](robotics.md) |
+| A sensor fills its buffer | [Wrist IMU](imu.md), [CAN FD](can.md) or [C firmware](firmware.md) |
+| A batch grows | [CPU or GPU](processors.md) and [GB10 measurements](gb10.md) |
+| A server has more changes to send | [Inventory updates](dashboard.md), [compression](systems.md) or [incremental queries](dataflow.md) |
 
-[API reference](api.md) · [All examples](../examples/README.md) · [Worked calculations](applications.md) · [When a loop is faster](../BENCHMARKS.md)
+[More worked examples](applications.md) · [All scripts](../examples/README.md) · [API](api.md) · [Unsupported formulas](recognition.md) · [Benchmarks](../BENCHMARKS.md)

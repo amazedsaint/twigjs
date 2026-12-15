@@ -1,8 +1,10 @@
-# Running the shuttle in Isaac Lab and MuJoCo
+# Reproduce the shuttle timings
 
-If you just want to change the order mix, run `npm run cases -- robotics`. That command reads the same CSVs the tests use. The steps below are for collecting a new set of timings.
+To use the recorded runs, [build TwigJS](../../README.md#quick-start) and run `npm run cases -- robotics`. To collect new timings, start at the repo root and run both blocks below in the same shell. They write to a temporary directory.
 
-We ran both engines on the CPU of a DGX Spark. The first attempt to launch PhysX on the GB10 failed to allocate a CUDA context, so the Isaac Lab commands below hide the GPU for that process.
+## Run PhysX
+
+Set `LAB` to your headless Isaac Lab launcher. On a DGX Spark we used a wrapper that preloads the system OpenMP runtime before calling `isaaclab.sh`. PhysX couldn't allocate a CUDA context on the GB10, so we hid the GPU for each launch. Both simulators ran on CPU.
 
 | Component | Version used |
 | --- | --- |
@@ -10,12 +12,6 @@ We ran both engines on the CPU of a DGX Spark. The first attempt to launch PhysX
 | Isaac Sim | 6.0.0-rc.59 |
 | MuJoCo | 3.1.6, Python package |
 | Decision benchmark | Node 22.23.4 on Linux arm64 |
-
-[shuttle.py](shuttle.py) creates the USD joints in memory. It uses the [Isaac Lab articulation API](https://isaac-sim.github.io/IsaacLab/v3.0.0/source/api/lab/isaaclab.assets.html) to command joint effort and sample position and velocity. No robot assets or trained policies are downloaded. [check_mujoco.py](check_mujoco.py) defines a separate slide joint in XML and applies a generalized force at each Euler step.
-
-## Run PhysX
-
-Start in the root of the TwigJS checkout. Set `LAB` to the launcher you normally use for headless PhysX scripts. On the Spark we used a wrapper that preloads the system OpenMP runtime before calling `isaaclab.sh`.
 
 ```bash
 set -eu
@@ -39,13 +35,11 @@ for substeps in 1 2 4; do
 done
 ```
 
-Each call creates 132 independent articulations and steps them together for three seconds of simulated time. Each axis has a different starting Y coordinate so we can recover the case order from the engine. We check the first velocity sample against $80/(m f)$, where $m$ is the moving mass and $f$ is the controller rate. This catches a mass assigned to the wrong run. A non-finite state or an unsettled move fails the run.
-
-The output column `hz` is always the controller and measurement rate. In `shuttle-4.csv` at 480 Hz, for example, the solver takes 1,920 steps per simulated second. The controller issues 480 commands. We check overshoot only at control ticks.
+[shuttle.py](shuttle.py) builds the USD joints in memory and uses the [Isaac Lab articulation API](https://isaac-sim.github.io/IsaacLab/v3.0.0/source/api/lab/isaaclab.assets.html) to apply effort and read motion. It downloads no assets or policies. Each call simulates 132 slides together for three seconds. Distinct Y coordinates identify the slides even if the engine reorders them.
 
 ## Run MuJoCo and compare
 
-Use a Python environment with `mujoco==3.1.6`. Keep the same shell so `work` points at the directory created above.
+Use Python with `mujoco==3.1.6`. [check_mujoco.py](check_mujoco.py) builds one slide joint in XML and applies force at each Euler step.
 
 ```bash
 python3 examples/isaac/check_mujoco.py > "$work/mujoco.csv"
@@ -55,11 +49,7 @@ done
 node --test test/shuttle-physics.mjs
 ```
 
-The diff compares fresh measurements to the files in the checkout. The Node tests always read the checked-in copies. To investigate new results, use a separate checkout and replace its four files with the fresh ones. Rebuild and run `npm run cases -- robotics`. The pinned tests will flag changes in the published results.
-
-Both generators print samples 252–255 for the 480 Hz case discussed in the [experiment notes](../../docs/robotics.md). MuJoCo writes them to standard error so its CSV stays clean.
-
-We repeated the original one-step PhysX sweep in fresh processes at both rates. Each pair of CSVs matched byte for byte. A further run with the substep option set to one reproduced those files. If your results differ, look at the unrounded samples first. A tiny difference in speed can be enough to move a whole tick.
+`diff` compares fresh files with the originals. **The Node tests read the checked-in files.** To replay new data, copy the four CSVs into `examples/data/` in a separate checkout, rebuild and run `npm run cases -- robotics`. The tests flag differences from published results.
 
 ## Read a row
 
@@ -68,4 +58,12 @@ hz,kd,kg,mm,settle,overshootUm
 480,80,2,600,254,0
 ```
 
-This PhysX run used a damping gain of 80 N·s/m. The 2 kg carriage settled at sample 254 on its 600 mm move. Divide by 480 to get seconds. The last column is the greatest positive position error sampled during the run in micrometers, rounded to the nearest integer. A zero here includes positive errors that round to zero.
+At gain 80 N·s/m the 2 kg carriage settled at tick 254 on a 600 mm move. Divide by `hz` to get seconds. The last column gives peak sampled overshoot rounded to whole micrometers. A small positive value can round to zero.
+
+`hz` is the command and sample rate. At 480 Hz in `shuttle-4.csv`, PhysX takes 1,920 steps per second. We measure overshoot only 480 times per second.
+
+## If the files differ
+
+Each move starts at the 80 N force limit. Both scripts check the first velocity against $80/(m f)$ for mass $m$ in kg and controller rate $f$ in Hz. That catches an incorrect mass. Non-finite states and moves that fail to settle also stop a run.
+
+Our one-step PhysX CSVs matched byte for byte at both rates across fresh processes and again with an explicit `--substeps 1`. Check the velocity samples printed for ticks 252–255 at 480 Hz. MuJoCo sends them to stderr. [One tick can change the winning gain](../../docs/robotics.md).

@@ -80,17 +80,51 @@ test('the coffee example checks all 10,001 whole-cent subtotals', () => {
   ]])
 })
 
-test('guide links resolve and every runnable example has an entry in the index', () => {
-  const pages = ['README.md', 'BENCHMARKS.md', 'examples/README.md', 'examples/isaac/README.md',
-    ...readdirSync('docs').filter(name => name.endsWith('.md')).map(name => 'docs/' + name)]
+const pages = ['README.md', 'BENCHMARKS.md', 'examples/README.md', 'examples/data/treasury.md',
+  'examples/isaac/README.md', ...readdirSync('docs').filter(name => name.endsWith('.md')).map(name => 'docs/' + name)]
+
+// Our links target plain GitHub headings or explicit anchors. Ignore headings
+// inside fenced code so a shell comment can't make a broken link pass.
+function anchors(file) {
+  const page = readFileSync(file, 'utf8').replace(/```[^]*?```/g, '')
+  const ids = new Set()
+  for (const [, title] of page.matchAll(/^#{1,6} (.+)$/gm)) {
+    ids.add(title.trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-'))
+  }
+  for (const [, id] of page.matchAll(/<a id="([^"]+)"/g)) ids.add(id)
+  return ids
+}
+
+test('documentation links point to existing files and sections', () => {
   for (const file of pages) {
     const source = readFileSync(file, 'utf8')
     for (const [, link] of source.matchAll(/\]\(([^)]+)\)/g)) {
-      if (/^(?:https?:|mailto:|#)/.test(link)) continue
-      const [path] = link.split('#')
-      assert.ok(existsSync(resolve(dirname(file), path)), file + ' links to a missing file ' + path)
+      if (/^(?:https?:|mailto:)/.test(link)) continue
+      const [path, id] = link.split('#')
+      const target = path ? resolve(dirname(file), path) : file
+      assert.ok(existsSync(target), file + ' links to a missing file ' + path)
+      if (id) assert.ok(anchors(target).has(id), file + ' links to a missing section ' + link)
     }
   }
+})
+
+test('documented commands and local demos exist', () => {
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
+  for (const file of pages) {
+    const source = readFileSync(file, 'utf8')
+    for (const [, name] of source.matchAll(/\bnpm run ([\w:-]+)/g)) {
+      assert.ok(Object.hasOwn(scripts, name), file + ' names an unknown npm script ' + name)
+    }
+    for (const [, path] of source.matchAll(/\bnode (?:--test )?((?:bench|test|examples)\/[\w./-]+\.(?:ts|mjs))\b/g)) {
+      assert.ok(existsSync(path), file + ' runs a missing file ' + path)
+    }
+    for (const [, path] of source.matchAll(/\]\(http:\/\/127\.0\.0\.1:8080\/([^)]*)\)/g)) {
+      assert.ok(existsSync(path || 'examples/playground/index.html'), file + ' links to a missing demo ' + path)
+    }
+  }
+})
+
+test('every runnable example has an entry in the index', () => {
   const index = readFileSync('examples/README.md', 'utf8')
   const scripts = readdirSync('examples').filter(name => /\.(?:ts|mjs)$/.test(name))
   for (const file of scripts) assert.ok(index.includes('](' + file + ')'), file + ' is missing from the index')
