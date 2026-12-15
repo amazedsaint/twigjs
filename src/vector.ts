@@ -15,11 +15,19 @@ export interface VectorExplanation<P> {
   counterexample: {inputs: P; winner: number} | null;
 }
 
+/** Check whether the current winner holds throughout the requested box. */
+export type VectorStability<P> =
+  | {winner: number; stable: true; counterexample: null}
+  | {winner: number; stable: false; counterexample: {inputs: P; winner: number}}
+  | {winner: number; stable: null; counterexample: null};
+
 export interface VectorDecision<R, P> {
   winner(): number;
   setInputs(next: P): void;
   replace(rows: readonly R[]): void;
   explain(): VectorExplanation<P>;
+  /** A positive check allows reuse anywhere in this box, until the rows change. */
+  stability(box: Domain<P>): VectorStability<P>;
   stats(): {recognized: boolean; optimized: boolean; reason: string | null;
             scans: number; reuses: number; repairs: number};
 }
@@ -118,6 +126,7 @@ export function compileVector<R, P extends { [K in keyof P]: number }>(
   let vectors = prepare(rows);
   let scans = 0, reuses = 0, repairs = 0;
   let cache: {at: number[]; winner: number; radius: number} | null = null;
+  let checked: {lo: number[]; hi: number[]; winner: number} | null = null;
   function choose(p: number[]) {
     let winner = 0;
     const state = vectors ? null : object(p);
@@ -180,18 +189,66 @@ export function compileVector<R, P extends { [K in keyof P]: number }>(
     return {winner:w, radius, ranges, counterexample};
   }
 
-  return {
-    winner() {
-      if (cache && inputs.every((x, j) => Math.abs(x - cache!.at[j]) <= cache!.radius)) {
-        ++reuses;
-        return cache.winner;
+  function winner() {
+    if (cache && inputs.every((x, j) => Math.abs(x - cache!.at[j]) <= cache!.radius)) {
+      ++reuses;
+      return cache.winner;
+    }
+    if (checked && inputs.every((x, j) => x >= checked!.lo[j] && x <= checked!.hi[j])) {
+      ++reuses;
+      return checked.winner;
+    }
+    return analyze(false).winner;
+  }
+
+  function stability(box: Domain<P>): VectorStability<P> {
+    if (!box || typeof box !== "object" || Object.keys(box).length !== keys.length) {
+      throw RangeError("expected a range for each input");
+    }
+    // Copy endpoints. Later edits to the caller's box must not expand a proof.
+    const lo: number[] = [], hi: number[] = [];
+    for (let j = 0; j < keys.length; j++) {
+      const k = keys[j];
+      const range = box[k];
+      if (!Object.hasOwn(box, k) || !Array.isArray(range) || range.length !== 2 ||
+          !Number.isInteger(range[0]) || !Number.isInteger(range[1]) ||
+          range[0] < low[j] || range[0] > range[1] || range[1] > high[j]) {
+        throw RangeError("invalid range for " + k);
       }
-      return analyze(false).winner;
-    },
+      lo.push(range[0]);
+      hi.push(range[1]);
+    }
+    const w = winner();
+    if (!vectors) return {winner: w, stable: null, counterexample: null};
+
+    // The worst point for w depends on the rival. Maximize cost(w) - cost(i)
+    // one coordinate at a time. Checking a single common corner is unsound.
+    const current = vectors[w], corner = new Array<number>(keys.length);
+    for (let i = 0; i < vectors.length; i++) {
+      if (i === w) continue;
+      const rival = vectors[i];
+      let gap = current[0] - rival[0];
+      for (let j = 0; j < keys.length; j++) {
+        const slope = current[j + 1] - rival[j + 1];
+        corner[j] = slope > 0 ? hi[j] : lo[j];
+        gap += slope * corner[j];
+      }
+      if (gap > 0 || (gap === 0 && i < w)) {
+        // A third option can beat both at this corner.
+        return {winner: w, stable: false,
+          counterexample: {inputs: object(corner), winner: choose(corner).winner}};
+      }
+    }
+    checked = {lo, hi, winner: w};
+    return {winner: w, stable: true, counterexample: null};
+  }
+
+  return {
+    winner, stability,
     setInputs(next) { inputs = coordinates(next); },
     replace(next) {
       const prepared = prepare(next);
-      rows = next; vectors = prepared; cache = null; ++repairs;
+      rows = next; vectors = prepared; cache = null; checked = null; ++repairs;
     },
     explain() { return analyze(true); },
     stats() {

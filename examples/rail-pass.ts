@@ -14,18 +14,16 @@ function lowestFare(passes: readonly Fare[], rides: number) {
       ? i : best, 0)
 }
 
-const fares = compile(lowestFare, [passes], 0, { domain: [0, 120] })
+const fares = compile(lowestFare, [passes], 18, { domain: [0, 120] })
 
-// Print the entire fare guide by jumping to each change, skipping the
-// intervening ride counts. Leave the input array in its original order.
-const starts: number[] = []
-while (true) {
-  const { winner, lo, hi, above } = fares.explain(0)
-  if (lo === null || hi === null) throw Error('Expected a compiled fare range')
-  starts.push(lo)
+// Show the entire guide without disturbing the commuter's current ride count.
+const guide = fares.intervals(0)
+if (!guide) throw Error('Expected exact fare ranges')
+for (const { lo, hi, winner } of guide) {
   console.log(lo, 'through', hi, 'rides per month →', passes[winner].name)
-  if (!above) break
-  fares.setRate(above.rate)
 }
 
-if (starts.join(',') !== '0,13,33') throw Error('Unexpected fare boundaries')
+if (guide.map(row => row.lo).join(',') !== '0,13,33') throw Error('Unexpected fare boundaries')
+const current = fares.explain(0)
+if (current.rate !== 18 || current.winner !== 1) throw Error('The live quote moved')
+console.log('At', current.rate, 'rides, choose', passes[current.winner].name)

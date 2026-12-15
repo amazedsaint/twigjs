@@ -1,38 +1,40 @@
-import { compileScore } from '../dist/index.js'
+import { compile } from '../dist/index.js'
 
-// A gallery needs 32 thumbnails. Which worker will return the whole batch first?
-// Illustrative microseconds for one image size. Both workers start with decoded pixels.
-type Worker = { name: string; queueUs: number; setupUs: number; copyUs: number; resizeUs: number }
-const cpu = { name: 'CPU', queueUs: 0, setupUs: 0, copyUs: 0, resizeUs: 200 }
-const gpu = { name: 'GPU', queueUs: 0, setupUs: 2400, copyUs: 30, resizeUs: 20 }
+type Device = { name: string; setup: number; perPhoto: number }
+const cpu = { name: 'CPU', setup: 0, perPhoto: 200 }
+const gpu = { name: 'GPU', setup: 2400, perPhoto: 50 }
 
-// Charge for both directions of the GPU transfer. Assume no overlap with resizing.
-const finish = (w: Worker, images: number) =>
-  w.queueUs + w.setupUs + (w.copyUs + w.resizeUs) * images
+function fastest(devices: readonly Device[], photos: number) {
+  const time = (d: Device) => d.setup + d.perPhoto * photos
+  let best = 0
+  for (let i = 1; i < devices.length; i++) {
+    if (time(devices[i]) < time(devices[best])) best = i
+  }
+  return best
+}
 
-const batch = compileScore(finish, [[cpu, gpu]], 32, { domain: [1, 128] })
-report(gpu, 17)
+const batch = compile(fastest, [[cpu, gpu]], 32, { domain: [1, 128] })
+const schedule = batch.intervals(0)
+if (schedule?.length !== 2 || schedule[1].lo !== 17) throw Error('Expected the GPU to win from 17')
+console.log('Idle GPU', schedule)
 
-// Another job gets to the GPU first. The images haven't changed.
-const busy = { ...gpu, queueUs: 3000 }
-batch.replace(0, [cpu, busy])
-report(busy, 37)
-
-function report(device: Worker, expectedFirst: number) {
-  batch.setRate(32)
-  const choice = batch.explain(0)
-  // CPU comes first, so it keeps an exact tie.
-  const firstGPU = choice.winner === 1 ? choice.lo : choice.above?.rate
-  if (firstGPU !== expectedFirst) throw Error('Unexpected GPU crossover')
-
-  const winner = [cpu, device][choice.winner]
-  console.log(`GPU wait ${device.queueUs / 1000} ms. At 32 images, use the ${winner.name} ` +
-    `(${finish(winner, 32) / 1000} ms). The GPU wins from ${firstGPU} images.`)
-
-  // Check every batch size, including the tie and the first strict win.
+// Illustrative microseconds. The GPU's 50 µs per photo includes both transfers.
+// Starting with decoded pixels, assume copying and resizing happen in sequence.
+function check(wait: number) {
   for (let n = 1; n <= 128; n++) {
     batch.setRate(n)
-    const gpuWins = device.queueUs + 2400 + 50 * n < 200 * n
+    const gpuWins = wait + 2400 + 50 * n < 200 * n
     if (batch.winner(0) !== Number(gpuWins)) throw Error('Wrong worker at batch size ' + n)
   }
+  batch.setRate(33)
+  const choice = [cpu, gpu][batch.winner(0)]
+  console.log('At 33 photos with a GPU queue of', wait, 'µs, use the', choice.name)
 }
+
+check(0)
+if (batch.stats().referenceCalls !== 0) throw Error('Expected the schedule to answer every read')
+batch.replace(0, [cpu, { ...gpu, setup: gpu.setup + 3000 }])
+const busy = batch.explain(0)
+if (busy.winner !== 0 || busy.above?.rate !== 37) throw Error('Expected the GPU to win from 37')
+console.log('Busy GPU', batch.intervals(0))
+check(3000)

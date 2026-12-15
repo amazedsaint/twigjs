@@ -23,7 +23,7 @@ From the repository root, run `npm ci` and `npm run build` once with Node 22.18+
 | --- | --- |
 | [Walk or wait for the bus?](walk-or-bus.ts) | The display changes from a 7-minute wait to 8. Both routes now take 23 minutes. Reverse the route order to give the bus the tie. |
 | [Train or airport parking?](airport.ts) | Change the parking quote from $12 to $13 a day. Does a third traveler still make driving cheaper on a four-day trip? |
-| [Which rail pass?](rail-pass.ts) | A discount card makes sense from the 13th ride through the 32nd. Follow `above.rate` to build a fare guide without checking every ride count. |
+| [Which rail pass?](rail-pass.ts) | A discount card makes sense from the 13th ride through the 32nd. Use `intervals(0)` to print the entire fare guide without moving the live quote from 18 rides. |
 | [Which delivery route?](dispatch.ts) | Move both rates together. A change of two in each direction keeps the same route, while a change of three can reverse it. |
 
 ## Before you pay

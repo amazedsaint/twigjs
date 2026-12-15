@@ -1,5 +1,34 @@
 # When does the index earn its keep?
 
+## What changed in 0.3?
+
+The expensive case used to be a list where almost every row wins somewhere. The old builder could scan all the rows again for each new winner. The [new builder](src/regions.ts) starts with scans and switches to a sorted lower hull when the list of winners keeps growing.
+
+We tried both extremes. Each table below has 4,096 rows. Read the winner at every integer from 0 to 4,095. Replace the entire table, then read all those inputs again.
+
+| Distinct winners per table | Plain loop | TwigJS 0.2 | TwigJS 0.3 | Handwritten for this data |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 68.84 ms | 1.52 ms | 1.93 ms | 0.051 ms |
+| 4,096 | 58.50 ms | 208.48 ms | 4.90 ms | 0.137 ms |
+
+In the second case the previous SDK lost to a plain loop. The new builder finished about 43 times faster than the old one on that trace. In the first case the median went the other way. The individual timings overlap considerably. A few microbenchmarks can't tell you which strategy will pay for your workload.
+
+The handwritten versions know how we made the data. One keeps the cheapest flat fee and the only rising line. The other indexes the row for each integer center directly. In that case the score is `center² - 2 × center × x`, equivalent to choosing the center closest to `x`. We deliberately supply exactly one center for each input. If you know that about your data, the direct index is an excellent choice.
+
+[Raw samples](results/v0.3/intervals.json) · [Benchmark code](bench/intervals.mjs) · [Previous source](https://github.com/amazedsaint/twigjs/tree/a405fa7f4050c512aff75b127b6891aaa2871c1f)
+
+These are medians of nine timed trials after two warmups, rotating method order in a single Node 24.24.0 process on Linux x64. Both SDKs use `strategy: 'pages'` so construction and replacement are eager. The timer covers discovery, index construction, a full repair and all 8,192 reads including output writes. It excludes imports, data generation and result verification. Every output was checked against the scan. For these local runs Node stripped the TypeScript types from both checkouts. The package build below uses `tsc`.
+
+After building the current checkout, run `npm run bench:intervals` to compare it to the loop and handwritten versions. To include the old SDK, build a second checkout alongside this one.
+
+```sh
+git worktree add --detach ../twigjs-old a405fa7f4050c512aff75b127b6891aaa2871c1f
+(cd ../twigjs-old && npm ci && npm run build)
+node bench/intervals.mjs ../twigjs-old/dist/index.js
+```
+
+## Earlier tests on 0.2
+
 If a parent asks which shop should print 60 flyers, a loop over the quotes is hard to beat. Now picture a print shop changing its delivery rate. How much work does it take to refresh the recommendations for a thousand open orders?
 
 We simulated 1,024 orders with 64 bids each. At each step we changed the shared rate and replaced the bids for one order. Then we read the cheapest option for every order. At 512 updates the plain loop was still slightly ahead. At 4,096 updates it took 581 ms, compared with 129 ms for TwigJS. A programmer who knew the formula in advance got the same answers in 60 ms with a handwritten lookup table.
@@ -56,7 +85,7 @@ The vector comparison changes fuel and labor rates for 256 candidates. Each of s
 
 The vector engine lost both timing comparisons. Even with nearly all reads served from cache on the walk, preparing the coefficients and checking the bounds cost more than a tight loop over 256 records. Use it when you want to know which change would reverse a decision. Don't assume a high cache hit rate means lower latency.
 
-## Reproduce the measurements
+## Repeat the earlier workloads
 
 From a clean checkout with Node 22.18 or newer, run the following commands.
 

@@ -44,7 +44,7 @@ Try [the print shop example](../examples/print-shops.ts) to see how a replacemen
 
 ## What auto mode watches
 
-By default, TwigJS starts with your function. It remembers the last requested quantity for each recognized group. Reading the same quantity repeatedly won't push the group toward compilation. On the sixth miss it tries to find every quantity where the choice changes. Set `promoteAfter` to adjust the initial threshold, or call `explain(i)` to request the intervals immediately.
+By default, TwigJS starts with your function. It remembers the last requested quantity for each recognized group. Reading the same quantity repeatedly won't push the group toward compilation. On the sixth miss it tries to find every quantity where the choice changes. Set `promoteAfter` to adjust the initial threshold, or call `explain(i)` or `intervals(i)` to request the intervals immediately.
 
 If you replace a group again in fewer than twice its current threshold of rate changes, TwigJS doubles the threshold for that group. It stops at four times the initial setting or 254, whichever is smaller. A longer interval between replacements resets the threshold. This trades extra calls to your original function for fewer discarded interval tables.
 

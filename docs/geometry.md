@@ -50,12 +50,30 @@ Each coordinate can move independently toward its favorable face. The maximum is
 
 A normal `winner()` call can use a cheaper inner cube. It never treats separate single-axis ranges as a joint guarantee. `explain()` computes the exact clipped result. The cache stays centered on the point that was analyzed. Moving the center on every hit would eventually allow a series of small changes to cross a boundary unnoticed.
 
+## What if the ranges are different for each input?
+
+A scanner's network trip might vary by 5 ms while the queue varies by only 2 ms. A square is a poor description of that uncertainty. `stability(box)` checks the actual rectangle you give it. The box can extend further in one direction than the other.
+
+For each rival $j$, look at the difference between the current winner's cost and the rival's. It is affine, so its maximum over the box is
+
+$$a_w-a_j + \sum_k \max\big((b_{wk}-b_{jk})L_k, (b_{wk}-b_{jk})U_k\big).$$
+
+To reach that maximum, choose the endpoint giving the larger product on each axis. Different rivals can need different corners. If the maximum is positive, or zero with $j < w$, we have a counterexample. We check **all** rows at that corner because a third row could be the actual winner. This costs $O(kd)$ for $k$ options and $d$ inputs, even if the box contains billions of integer points.
+
+For a successful check the SDK remembers a copy of those bounds. A subsequent `winner()` call inside the box can skip the score comparisons. An unsuccessful check gives one point that changes the answer. Use `explain()` when you specifically need the closest point.
+
 ## The one-input case
 
 For integer rate $x$, each rival imposes a half-line
 
 $$(b_w-b_j)x \leq a_j-a_w-[j<w].$$
 
-Intersect the half-lines with the domain. A winner can appear on only one contiguous interval. Starting at the left endpoint, find the first integer at which any smaller slope beats the incumbent. Resolve all simultaneous challengers by cost, then index. Repeat until reaching the right endpoint's winner. This takes $O(kh)$ for $k$ bids and $h$ winning intervals. No sampling is involved.
+Intersect the half-lines with the domain. A winner can occupy only one contiguous interval. Starting at the left endpoint, find the first integer at which a smaller slope beats the incumbent. Resolve simultaneous challengers by cost, then by original row index.
+
+One scan per switch costs $O(kh)$ for $k$ bids and $h$ winning intervals. That works well when only a few bids win. If every bid wins somewhere, the work grows quadratically.
+
+TwigJS 0.3 limits that first pass to $\max(8,\lceil\log_2 k\rceil)$ scans. Only smaller slopes can take over to the right, so the builder sorts the remaining eligible lines by decreasing slope. For equal slopes, keep the lowest intercept and break ties by row order. Compare each new line with the last one on the provisional schedule. If the new line wins by the time the last one would start, discard that last entry and try again. Each new entry can be pushed and popped at most once. The already verified prefix stays intact.
+
+With an $O(k\log k)$ sort, the worst case is $O(k\log k)$ work and $O(k)$ memory. An option that wins a tie at just one integer still gets its own interval. [See the stress test](../BENCHMARKS.md).
 
 These are familiar ideas from [kinetic data structures](https://jeffe.cs.illinois.edu/teaching/datastructures/2006/notes/11-kineticds.pdf). The engineering question here is when it pays to find those intervals by reading ordinary code.

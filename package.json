@@ -1,6 +1,6 @@
 {
   "name": "@twigjs/decision",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Find the exact input changes that switch the winner of a TypeScript ranking function.",
   "type": "module",
   "exports": {
@@ -28,6 +28,7 @@
     "examples": "node scripts/examples.mjs",
     "check": "npm run build && tsc -p tsconfig.examples.json && npm test && npm run examples",
     "play": "node scripts/play.mjs",
+    "bench:intervals": "node bench/intervals.mjs",
     "bench:vector": "node bench/vector.mjs",
     "prepack": "npm run build"
   },

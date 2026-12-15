@@ -41,8 +41,8 @@ Run `discover(cheapest)` to inspect the function without calling it. For a score
 | What you see | What to check |
 | --- | --- |
 | `kind: 'unsupported'` | Read `reason`. A call to a helper defined outside the function is enough to prevent recognition. |
-| `stats().recognized` is true but `stats().built` is zero | In auto mode, the group may still be using the original loop. Call `explain(0)` to try building the first group now. The `direct` strategy always skips that work. |
-| `explain(0).lo` is null and `stats().declined` went up | Check for fractional fields and large intermediate values. A group with more than 4,096 rows also takes the original path. See [the numeric limits](api.md#data-contract). |
+| `stats().recognized` is true but `stats().built` is zero | In auto mode, the group may still be using the original loop. Call `explain(0)` or `intervals(0)` to try building the first group now. The `direct` strategy always skips that work. |
+| `explain(0).lo` is null and `stats().declined` went up | Check for fractional fields and large intermediate values. A group with more than 65,536 rows also takes the original path. See [the numeric limits](api.md#data-contract). |
 | It works in development and fails to match in production | Run `discover` on the bundled function. To see what the parser sees, print `Function.prototype.toString.call(cheapest)` in that build. |
 
 The [money example](../examples/exact-money.ts) shows why checking the data matters. JavaScript treats `0.10 + 0.20` as slightly larger than `0.30`. Switching to whole cents changes which row wins that comparison. Choose units and rounding rules in the application.

@@ -1,45 +1,79 @@
 # TwigJS
 
-**What would change the recommendation?** TwigJS is a TypeScript SDK that reads your scoring function and finds the smallest input change that would put a different option first. It handles scores built from a fixed cost plus a weighted sum of integer inputs.
+**TwigJS finds where a decision changes.** Give it a range of inputs and the TypeScript function you use to pick the best option. For the formulas it recognizes, it can tell you where each option wins, including at inputs your program has never tried.
 
-## Should 32 thumbnails go to the GPU?
+The idea is simple. **Scores can change on every call while the winner stays the same.** With one changing input, TwigJS stores the boundaries between winners. With several, it can check a whole region of inputs by comparing the current winner with each alternative.
 
-Your gallery needs to resize 32 photos. With an empty queue the GPU takes 4 ms, including the time to move the pixels. The CPU takes 6.4 ms.
+## One more photo
 
-Then another job grabs the GPU for 3 ms.
+A user selects 32 photos to resize. Your app works out that the GPU will finish first. Then the user selects one more.
 
-| Time in the GPU queue | CPU finishes in | GPU finishes in | First batch size where the GPU wins |
-| --- | ---: | ---: | ---: |
-| None | 6.4 ms | **4 ms** | 17 images |
-| 3 ms | **6.4 ms** | 7 ms | 37 images |
+The previous time estimate is already wrong. **Is the choice of processor still right?**
 
-A scheduler that always sends batches of 32 to the GPU would now make the user wait longer. Where did 17 and 37 come from?
+| Photos | CPU | GPU | First to finish |
+| ---: | ---: | ---: | --- |
+| 16 | 3.2 ms | 3.2 ms | CPU wins the tie |
+| 17 | 3.4 ms | 3.25 ms | GPU |
+| 32 | 6.4 ms | 4 ms | GPU |
+| 33 | 6.6 ms | 4.05 ms | GPU |
+
+An ordinary cache can answer the next request for 32. TwigJS can establish that **the GPU wins for every batch from 17 through 128**. When the user selects 33 photos, the app can look up the choice and calculate only the GPU time.
+
+Here's the loop the app already uses. These example times are in microseconds. The GPU pays a setup cost and its per-photo time includes copying the pixels.
 
 ```ts
-import { compileScore } from '@twigjs/decision'
+import { compile } from '@twigjs/decision'
 
-type Worker = { waitUs: number; setupUs: number; perImageUs: number }
-const cpu = { waitUs: 0, setupUs: 0, perImageUs: 200 }
-const gpu = { waitUs: 0, setupUs: 2400, perImageUs: 50 } // includes copies
+type Device = { name: string; setup: number; perPhoto: number }
+const cpu = { name: 'CPU', setup: 0, perPhoto: 200 }
+const gpu = { name: 'GPU', setup: 2400, perPhoto: 50 }
 
-const finish = (w: Worker, images: number) =>
-  w.waitUs + w.setupUs + w.perImageUs * images
+function fastest(devices: readonly Device[], photos: number) {
+  const time = (d: Device) => d.setup + d.perPhoto * photos
+  let best = 0
+  for (let i = 1; i < devices.length; i++) {
+    if (time(devices[i]) < time(devices[best])) best = i
+  }
+  return best
+}
 
-const batch = compileScore(finish, [[cpu, gpu]], 32, { domain: [1, 128] })
-console.log(batch.explain(0).lo)     // 17, the first batch the idle GPU wins
-
-batch.replace(0, [cpu, { ...gpu, waitUs: 3000 }])
-console.log(batch.winner(0))         // 0, the CPU now wins at 32
-console.log(batch.explain(0).above)  // { rate: 37, winner: 1 }
+const batch = compile(fastest, [[cpu, gpu]], 32, { domain: [1, 128] })
+console.log(batch.intervals(0))
+// [{ winner: 0, lo: 1, hi: 16 }, { winner: 1, lo: 17, hi: 128 }]
 ```
 
-The GPU saves 150 µs per image once setup is done. Sixteen images pay for setup exactly. The CPU comes first in the list, so it keeps that tie. The extra 3 ms in the queue eats up another 20 images' worth of savings.
+The outer brackets hold the lists you want to compare. We have one list, so `intervals(0)` asks for its entire schedule. Each `winner` is an index into that list.
 
-[Run the full example](examples/gpu-batch.ts). The timings are illustrative. TwigJS works out the cutoff from your formula. You supply the measurements.
+### How did it find 17?
 
-## Try it
+TwigJS reads the loop and extracts the comparison. For a batch of $n$ photos the GPU wins when
 
-Use Node 22.18+ or Node 24.
+$$2400 + 50n < 200n.$$
+
+That's $n > 16$. The strict `<` matters. At 16, the loop keeps the first device. TwigJS uses the same tie rule when it calculates the boundary. It doesn't need to run the loop at all 128 sizes.
+
+### What makes it calculate again?
+
+Changing the batch size moves you along the same schedule. Changing a device's timing can move the boundary itself.
+
+```ts
+batch.setRate(33)
+console.log(batch.winner(0))              // 1, GPU
+console.log(batch.stats().referenceCalls) // 0 calls to fastest so far
+
+// Another job just put 3 ms of work ahead of us on the GPU.
+batch.replace(0, [cpu, { ...gpu, setup: gpu.setup + 3000 }])
+console.log(batch.explain(0).above)   // { rate: 37, winner: 1 }
+console.log(batch.winner(0))          // 0, CPU
+```
+
+The GPU now needs **37 photos** to pull ahead. The API calls the changing input the *rate*. Here it means the number of photos. If the app manages hundreds of lists, only the one you replaced needs a new schedule.
+
+You can call `winner(0)` without asking for a schedule. By default TwigJS runs your function on early reads and waits for repeated use before building an index. Calling `intervals(0)` or `explain(0)` asks for that work immediately.
+
+## Try it locally
+
+Use Node 22.18+ or Node 24. The package hasn't been published to npm.
 
 ```sh
 git clone https://github.com/amazedsaint/twigjs.git
@@ -47,137 +81,77 @@ cd twigjs
 npm ci
 npm run build
 node examples/gpu-batch.ts
-node examples/compression.mjs
+npm run play
 ```
 
-Want to move the inputs yourself? Run `npm run play` and open the [edge inference map](http://127.0.0.1:8080/examples/playground/edge.html) or the [shipping calculator](http://127.0.0.1:8080/).
+Open the [shipping calculator](http://127.0.0.1:8080/) to move one input, or the [edge inference map](http://127.0.0.1:8080/examples/playground/edge.html) to move two. Stop the local server with Ctrl+C.
 
-## How much network delay can you afford?
+To use the SDK in another project, run `npm pack` in the checkout. Then run `npm install /path/to/twigjs-decision-0.3.0.tgz` in your app. The package includes ES modules and TypeScript declarations.
 
-Suppose a warehouse scanner can identify a part locally in **48 ms**. Sending the photo to a remote GPU and getting the answer back takes **41 ms**. That's 24 ms on the network, 8 ms in the queue and 9 ms to run the model.
+## What if two things change together?
 
-Try adding 4 ms to the network trip. Remote still wins. Reset and add 4 ms to the queue instead. Same answer.
+A warehouse scanner can identify a part from a photo in 48 ms. A remote GPU needs only 9 ms of compute, but you also have to send the photo and wait in line.
 
-**Now add both.** The remote job takes 49 ms. The scanner wins by a millisecond. We assume both workers return the same result.
+Right now the network trip takes 24 ms and the queue takes 8 ms. The remote job finishes in 41 ms. You have 7 ms to spare.
 
-[The example](examples/edge-inference.ts) asks `compileVector` how far both delays can move together. The answer is 3 ms each. A tie goes to the remote GPU because it comes first in the list. `explain()` also gives a nearby pair that reverses the decision.
+Imagine a monitoring dashboard that reports network delays from 20 to 29 ms and queue delays from 7 to 10 ms. **Can you send every job in that range to the remote GPU?**
 
 ```ts
 import { compileVector } from '@twigjs/decision'
 
-type Delay = { networkMs: number; queueMs: number }
-type Site = { computeMs: number; remote: number }
-const sites = [{ computeMs: 9, remote: 1 }, { computeMs: 48, remote: 0 }]
+type Delay = { network: number; queue: number }
+type Site = { compute: number; remote: number }
+const sites = [{ compute: 9, remote: 1 }, { compute: 48, remote: 0 }]
+
 const job = compileVector(
-  (s: Site, d: Delay) => s.computeMs + s.remote * (d.networkMs + d.queueMs),
+  (s: Site, d: Delay) => s.compute + s.remote * (d.network + d.queue),
   sites,
-  { networkMs: 24, queueMs: 8 },
-  { domain: { networkMs: [0, 100], queueMs: [0, 50] } }
+  { network: 24, queue: 8 },
+  { domain: { network: [0, 100], queue: [0, 50] } }
 )
 
-console.log(job.explain().radius)           // 3
-console.log(job.explain().counterexample)   // { inputs: { networkMs: 28, queueMs: 12 }, winner: 1 }
+console.log(job.stability({ network: [20, 29], queue: [7, 10] }).stable)
+// true
+
+console.log(job.stability({ network: [20, 29], queue: [7, 11] }).counterexample)
+// { inputs: { network: 29, queue: 11 }, winner: 1 }
 ```
 
-## When is it worth compressing an upload?
+Yes, even at the slowest corner. The remote job takes exactly 48 ms there and wins the tie. Give the queue one more millisecond and the scanner wins instead.
 
-[Try it on your own file](examples/compression.mjs) with `node examples/compression.mjs README.md`. It times gzip and decompression locally, then estimates transfer time at different link speeds. No data leaves your machine.
+A successful check lets `winner()` reuse the choice anywhere in that box. If you don't know what ranges to ask about, `job.explain()` finds a nearest change. Here, adding 4 ms to **both** delays is enough. [How TwigJS checks the whole box](docs/geometry.md)
 
-With the built-in sensor data, gzip saved 42,111 bytes. On a 1 Gb/s link that's worth about **0.337 ms**. In [12 local runs](docs/systems.md), the median time to compress and decompress came in under budget eight times. The 90th percentile missed the budget in every run. The link speed is an assumption. The byte counts and codec timings are measured.
+## What can TwigJS read?
 
-## More hardware and networking examples
-
-These use illustrative timings.
-
-| Question | What changes the answer? |
+| What your code does | Where to start |
 | --- | --- |
-| [Should an updater use the nearest mirror?](examples/download-mirror.ts) | The distant mirror delivers a 5 MB release 15 ms sooner. Halve its throughput and it loses by 10 ms. |
-| [Can a sensor afford deep sleep?](examples/sensor-sleep.ts) | Deep sleep uses 28 µJ in a 250 ms gap, but waking takes 800 µs. A 200 µs response deadline rules it out. |
-| [Should a radio pack its readings?](examples/packet-batching.ts) | Packing nine readings saves a transmission slot. At thirteen, both formats take two slots and packing wastes 180 µs. |
+| A loop or reduction picks the index of the best option | [`compile` with a transit fare selector](examples/rail-pass.ts) |
+| A function scores one option at a time | [`compileScore` with after-school care prices](examples/after-school.ts) |
+| Several inputs affect the same choice | [`compileVector` with train fares and airport parking](examples/airport.ts) |
 
-[See the calculations and how to substitute your own measurements](docs/systems.md).
+The supported scores have a fixed part plus a weighted sum of integer inputs. The compiler inspects the JavaScript left after TypeScript removes the types. Use pure functions and immutable records. Pass changed rows through `replace`.
 
-## Should we drive to the airport?
+Some decisions don't fit. A [radio can fit eight readings in a frame](examples/packet-batching.ts). Packing nine readings saves a frame. At thirteen, both formats take two frames and packing wastes time. The formula uses `Math.ceil`, so TwigJS runs it as written. `intervals(0)` returns `null`. Similarly, `stable: null` means the SDK couldn't establish a guarantee. [Check why a function fell back](docs/recognition.md)
 
-Two of you are flying out for five days. The train costs $20 per person round trip. Driving costs $10 in gas and tolls, plus $12 a day to park. You can all fit in one car.
+## More questions you can try
 
-The train saves you $30. Then a friend decides to come along, and you find a flight that gets you home a day earlier.
-
-| Trip | Train | Drive | Cheaper option |
-| --- | ---: | ---: | --- |
-| Original plan · 2 people, 5 days | $40 | $70 | Train |
-| Bring a friend · 3 people, 5 days | $60 | $70 | Train |
-| Come back early · 2 people, 4 days | $40 | $58 | Train |
-| Do both · 3 people, 4 days | $60 | $58 | **Drive** |
-
-Either change on its own leaves the train cheaper. **Together they flip the answer.** A travel app could show that possibility while you're still picking flights.
-
-[The airport example](examples/airport.ts) uses the same calculation as the scanner. [How TwigJS finds the nearest change](docs/geometry.md).
-
-## How long should I wait for the bus?
-
-You can walk home in 23 minutes. Taking the bus means a 4-minute walk to the stop, 8 minutes on board and another 3 minutes on foot. Your transit app predicts a 6-minute wait at the stop. That puts you home in 21 minutes.
-
-You're still at work, deciding which way to go. How late can the bus be before you'd be better off walking?
-
-> Take the bus if the wait is 7 minutes or less. At 8 minutes you'd get home just as fast on foot.
-
-Here's how to get that cutoff from an ordinary loop.
-
-```ts
-import { compile } from '@twigjs/decision'
-
-type Route = { minutes: number; waitsForBus: number }
-
-function fastest(routes: readonly Route[], wait: number) {
-  const time = (r: Route) => r.minutes + r.waitsForBus * wait
-  let best = 0
-  for (let i = 1; i < routes.length; i++) {
-    if (time(routes[i]) < time(routes[best])) best = i
-  }
-  return best
-}
-
-const walk = { minutes: 23, waitsForBus: 0 }
-const bus = { minutes: 15, waitsForBus: 1 }
-const home = compile(fastest, [[walk, bus]], 6, { domain: [0, 60] })
-
-console.log(home.explain(0).hi)  // 7, the last wait where the bus wins
-home.setRate(8)                  // the app just updated the wait
-console.log(home.winner(0))      // 0, walking wins the tie
-```
-
-The strict `<` keeps the first route on a tie. A delay from 6 to 7 minutes changes your arrival time even though you'd still take the bus. TwigJS reuses the **choice**. Your app still calculates the ETA.
-
-## A few more decisions you can put in an app
-
-| Question | What the example shows |
+| Question | What to look for |
 | --- | --- |
-| [Should I pay for after-school care by the day?](examples/after-school.ts) | At $22 a day, 12 afternoons cost exactly as much as the $264 monthly plan. The pass starts saving money on day 13. Raise the fee to $300 and the cutoff moves to day 14. |
-| [Can adding coffee make my grocery order cheaper?](examples/groceries.ts) | Delivery costs $6.99 under $50. Add a $4 jar to a $46 basket and you pay $2.99 less. Start at $45.99 and the same jar costs you $4 extra. |
-| [When should a photo gallery add another column?](examples/gallery.ts) | For these layouts, three columns fit best from 701 through 1,020 pixels. The example checks every width against the original calculation. |
-| [Who should print the school flyers?](examples/print-shops.ts) | A higher setup fee changes where you order 60 flyers. The poster quote stays put. Update just the group that changed. |
+| [Should I compress this upload?](examples/compression.mjs) | Run `node examples/compression.mjs README.md`. It measures gzip and decompression on your machine, then models transfer time. Your file stays local. |
+| [Should an updater use the nearest mirror?](examples/download-mirror.ts) | The more distant mirror delivers a 5 MB update 15 ms sooner. Halve its throughput and it loses by 10 ms. |
+| [Can a sensor afford deep sleep?](examples/sensor-sleep.ts) | The lowest energy mode takes 800 µs to wake. A 200 µs deadline rules it out before you compare energy. |
+| [Should we drive to the airport?](examples/airport.ts) | Bringing a friend or coming home a day early still leaves the train cheaper. Do both and driving saves $2. |
+| [Walk home or wait for the bus?](examples/walk-or-bus.ts) | At 7 minutes, wait. At 8 minutes, walking gets you there just as fast. |
+| [Can adding coffee make my order cheaper?](examples/groceries.ts) | Put a $4 jar in a $46 basket and save $2.99 on the order. Start at $45.99 and you miss free delivery by a penny. |
 
-[Browse all 22 examples](examples/README.md) or run them with `npm run examples`.
+[Browse all 22 examples](examples/README.md) or run `npm run examples`. The [systems guide](docs/systems.md) separates illustrative numbers from the measurements you can repeat.
 
-## When to use it
+## Is it faster than my loop?
 
-A plain comparison is enough to price one trip. TwigJS helps when you want to explain a recommendation, or when a changing input would make your app repeat the same search across many lists.
+For a single choice between two devices, keep the loop. The reason to use TwigJS there is to tell someone **when the answer changes**. The speed question gets interesting when a dashboard repeats the same comparisons thousands of times.
 
-The compiler recognizes a subset of ordinary loops and reductions. Each eligible score is a fixed amount plus a weighted sum of integer inputs. Use whole cents for money. Keep the inputs immutable and send new offers through `replace`.
+In a [stress test](BENCHMARKS.md) with 4,096 rows and a different winner at every input, TwigJS 0.3 took 4.90 ms for 8,192 reads and a table replacement, including discovery. The original scan took 58.5 ms. A handwritten lookup that knew the structure of the data took 0.14 ms. With only two winners, the previous SDK took 1.52 ms and 0.3 took 1.93 ms.
 
-Free delivery is a good example of the limit. The price jumps at checkout, so the grocery example runs your original function and reports no interval. [How to tell which path ran](docs/recognition.md).
+[API reference](docs/api.md) · [How the planner works](docs/planner.md) · [Benchmarks and limitations](BENCHMARKS.md)
 
-On a [long pricing replay](BENCHMARKS.md), TwigJS took 129 ms against 581 ms for the original loop. A handwritten lookup took 60 ms. The two-input version was slower than a plain scan in both tests. Use the two-input examples when you need to explain a decision. Measure your own workload before using them for speed.
-
-## Using TwigJS in your project
-
-The package hasn't been published to npm. In the checkout, run `npm pack`. In your app, run `npm install /path/to/twigjs-decision-0.2.0.tgz`. The package includes ES modules and TypeScript declarations.
-
-- [API reference](docs/api.md) covers the input contract and how to update a decision.
-- [One quote or the whole table?](docs/planner.md) explains when TwigJS builds an index and when it drops it.
-- [Benchmarks](BENCHMARKS.md) include the workloads and raw timings.
-
-Run `npm run check` to build the SDK and type-check the TypeScript examples. It also runs the test suite and every example.
-
-TwigJS is experimental. No open-source license has been selected. See [third-party notices](NOTICE.md).
+Run `npm run check` to build and test the SDK and run all examples. TwigJS is experimental. No open-source license has been selected. See [third-party notices](NOTICE.md).

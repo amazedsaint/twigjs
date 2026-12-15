@@ -21,6 +21,13 @@ if (radius !== 3 || counterexample?.inputs.networkMs !== 28 || counterexample.in
   throw Error('Expected a change when both delays rise by 4 ms')
 }
 
+// Monitoring gives a different budget for each delay. At 29 + 10 ms the
+// remote GPU ties the device. One more millisecond in the queue changes that.
+const safe = job.stability({ networkMs: [20, 29], queueMs: [7, 10] })
+const wider = job.stability({ networkMs: [20, 29], queueMs: [7, 11] })
+if (!safe.stable || wider.stable !== false) throw Error('Unexpected delay budget')
+console.log('An extra millisecond can send the work back to the device at', wider.counterexample.inputs)
+
 function compare(d: Delays) {
   job.setInputs(d)
   const winner = workers[job.winner()]

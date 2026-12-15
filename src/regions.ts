@@ -53,6 +53,45 @@ function floorRatio(n:number,d:number):number{
   return q*d>n ? q-1 : q;
 }
 
+// With a strictly smaller slope, j first beats w at this integer. Subtract
+// one from the gap when j wins ties, including ties lasting just one tick.
+function firstWin(gap:number, slopeDiff:number, j:number, w:number):number {
+  return floorRatio(gap - (j < w ? 1 : 0), slopeDiff) + 1;
+}
+
+/** Continue a known prefix in decreasing slope order. Once a row wins,
+ * only rows with a smaller slope can replace it further to the right. */
+function finishHull(a:Float64Array, b:Float64Array, k:number, hi:number,
+                    starts:number[], winners:number[]):Envelope|null {
+  const prefix = winners.length;
+  const slope = b[winners[prefix - 1]];
+  const order:number[] = [];
+  for (let j = 0; j < k; j++) if (b[j] < slope) order.push(j);
+  order.sort((i, j) => b[j] - b[i] || a[i] - a[j] || i - j);
+
+  for (let p = 0; p < order.length; p++) {
+    const j = order[p];
+    // Only the lowest intercept (then earliest row) can win at this slope.
+    if (p && b[j] === b[order[p - 1]]) continue;
+    while (true) {
+      const w = winners[winners.length - 1];
+      const t = firstWin(a[j] - a[w], b[w] - b[j], j, w);
+      if (t > hi) break;
+      if (t > starts[starts.length - 1]) {
+        starts.push(t);
+        winners.push(j);
+        break;
+      }
+      // j wins by the time w would start, so w has no winning integer.
+      // Never discard a winner already confirmed against the full group.
+      if (winners.length === prefix) return null;
+      starts.pop();
+      winners.pop();
+    }
+  }
+  return {starts, winners};
+}
+
 /** Reuse the evaluation scratch space. The resulting segments never alias it. */
 export function maker<R>(expr:Expr, sign:1|-1,{lo,hi}:Limits):Maker<R> {
   const scale=Math.max(1, Math.abs(lo),Math.abs(hi));
@@ -60,8 +99,8 @@ export function maker<R>(expr:Expr, sign:1|-1,{lo,hi}:Limits):Maker<R> {
   let a=new Float64Array(16), b=new Float64Array(16);
   return (rows)=>{
     const k=rows.length;
-    // Bound the quadratic gift-wrapping pass. Larger groups stay on reference.
-    if(k>4096) return null;
+    // Bound scratch space and the number of intervals for one group.
+    if(k>65536) return null;
     if(k>a.length){a=new Float64Array(k);b=new Float64Array(k)}
     let w=0, last=0, left=Infinity,right=Infinity;
     for(let j=0;j<k;++j){
@@ -83,12 +122,16 @@ export function maker<R>(expr:Expr, sign:1|-1,{lo,hi}:Limits):Maker<R> {
       if(h<right){right=h; last=j}
     }
     const starts=[lo],winners=[w];
+    // Scans cost less for a few winners. Cap the number of passes so that
+    // even a group with k distinct winners takes O(k log k) work.
+    const scanBudget = Math.max(8, Math.ceil(Math.log2(k)));
     while(w!==last){
+      if(winners.length > scanBudget) return finishHull(a,b,k,hi,starts,winners);
       let first=hi+1, next=-1, min=Infinity;
       for(let j=0;j<k;++j){
         const d=b[w]-b[j];
         if(d<=0) continue;
-        const t=floorRatio(a[j]-a[w]-(j<w?1:0),d)+1;
+        const t=firstWin(a[j]-a[w],d,j,w);
         if(t>hi || t>first)continue;
         const c=a[j]+b[j]*t;
         if(t<first||c<min){first=t;next=j;min=c}

@@ -13,6 +13,12 @@ export interface Options{
   /** Initial promotion threshold in cache misses. Default 6. */
   promoteAfter?:number;
 }
+/** Maximal inclusive range of integer rates with one winning row. */
+export interface Interval {
+  winner: number;
+  lo: number;
+  hi: number;
+}
 export interface Explanation{
   winner:number; rate:number; lo:number|null; hi:number|null;
   below:{rate:number,winner:number}|null; above:{rate:number,winner:number}|null;
@@ -24,6 +30,8 @@ export interface Decision<R>{
   /** Read all group indices. Supply a buffer for reuse across frames. */
   winners(out?:Int32Array):Int32Array;
   explain(group:number):Explanation;
+  /** Snapshot the entire domain without changing the current rate. Null on fallback. */
+  intervals(group: number): Interval[] | null;
   stats():{mode:string;switches:number;recognized:boolean;reason:string|null;strategy:Strategy;direction:string;
            built:number;retained:number;repairs:number;declined:number;referenceCalls:number;rate:number};
 }
@@ -202,10 +210,22 @@ function build<R>(fn:Selector<R>,groups:Data<R>,start:number,options:Options,d:D
     if(adaptive)coverage=n;
     return out;
   }
-  function explain(i:number):Explanation{
+  function prepare(i:number){
     index(i);
     if(make&&plans[i]===undefined)install(i,make(rows[i]));
-    const p=plans[i];
+    return plans[i];
+  }
+  function intervals(i: number): Interval[] | null {
+    const p = prepare(i);
+    if (!p) return null;
+    return p.starts.map((start, j) => ({
+      winner: p.winners[j],
+      lo: start,
+      hi: j + 1 < p.starts.length ? p.starts[j + 1] - 1 : hi
+    }));
+  }
+  function explain(i:number):Explanation{
+    const p=prepare(i);
     if(!p)return {winner:winner(i),rate:x,lo:null,hi:null,below:null,above:null};
     const j=locate(p,x), a=p.starts[j], b=(p.starts[j+1]??hi+1)-1;
     return {winner:p.winners[j],rate:x,lo:a,hi:b,
@@ -216,7 +236,7 @@ function build<R>(fn:Selector<R>,groups:Data<R>,start:number,options:Options,d:D
     return {mode:!make?"reference":events?"events":adaptive?"demand":"pages",switches,recognized:d.kind!=='unsupported',direction:d.kind,strategy,
        reason:d.kind==='unsupported'?d.reason:null,built,retained,repairs,declined,referenceCalls,rate:x};
   }
-  return {winner,winners,replace,setRate,explain,stats};
+  return {winner,winners,replace,setRate,explain,intervals,stats};
 }
 
 /** Borrow immutable plain data. Replace entire changed groups through the handle.
@@ -242,4 +262,4 @@ export function compileScore<R>(score:(row:R,rate:number)=>number,groups:Data<R>
 }
 
 export {compileVector} from './vector.js';
-export type {VectorDecision, VectorExplanation} from './vector.js';
+export type {VectorDecision, VectorExplanation, VectorStability} from './vector.js';

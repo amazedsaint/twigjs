@@ -46,10 +46,24 @@ Use `compile(selector, groups, rate, options?)` when your function already choos
 | `winner(i)` | Return the winning row index in group i. |
 | `winners(out?)` | Return the indices for all groups in order. Supply an `Int32Array` to reuse a buffer. |
 | `explain(i)` | Give the winning range, inclusive, and the choices just outside it. This can build the interval table immediately. |
+| `intervals(i)` | Return a snapshot of all winning ranges in group i, ordered from lowest to highest rate. The live rate stays put. |
 | `replace(i, rows)` | Give group i a fresh, nonempty list. It can have a different number of offers. |
 | `stats()` | Show the current mode and counters, including how many times the original function ran. |
 
 If `hi` is 20 and `above` is null, the offer wins through the last day you allowed. TwigJS makes no claim about day 21. If both `lo` and `hi` are null, it couldn't establish a range or you chose `direct`. See [why a range might be missing](recognition.md).
+
+### Show the whole schedule
+
+For the new monthly price, the following call shows both options without changing the calendar.
+
+```ts
+console.log(care.intervals(0))
+// [{ winner: 0, lo: 0, hi: 13 }, { winner: 1, lo: 14, hi: 20 }]
+```
+
+Each `Interval` includes both endpoints. The intervals cover the whole domain with no gaps or overlap. A row that never wins is absent. You get a new array on every call, so keep a copy if you want to compare prices before and after an edit. See the [fare guide](../examples/rail-pass.ts) for a complete example.
+
+Like `explain(i)`, this call can build an index immediately. Copying a schedule costs time proportional to its length. Use `winner(i)` for ordinary reads. If the index is unavailable or the strategy is `direct`, `intervals(i)` returns null without running the selector.
 
 ### Options
 
@@ -91,6 +105,30 @@ Supply every named input to `setInputs`. Use 1 to 64 integer coordinates with do
 
 `replace(newRows)` prepares coefficients for the new list. `stats()` distinguishes syntax recognition from successful numeric checks and counts cache hits. `explain()` can run additional scans to check the closest change. Read [how to interpret a radius](geometry.md) before using separate ranges together.
 
+### How much uncertainty can I allow?
+
+`explain()` starts from the current inputs and finds a nearest switch. Use `stability(box)` when you already know the ranges you want to check. For example, the group traveling to the airport might have two or three people, and the parking reservation could change.
+
+```ts
+trip.setInputs({ people: 2, days: 5 })
+const original = trip.stability({ people: [2, 3], days: [5, 7] })
+console.log(original.stable) // true, the train always wins here
+
+const earlier = trip.stability({ people: [2, 3], days: [4, 7] })
+console.log(earlier.counterexample) // { inputs: { people: 3, days: 4 }, winner: 1 }
+console.log(trip.winner())          // 0, the original trip hasn't moved
+```
+
+Give each named input an inclusive pair of integers within its declared domain. A missing coordinate or reversed pair throws. The box can exclude the current point. The question is always whether the **current** winner holds everywhere inside the requested box.
+
+| `stable` | What you can conclude |
+| --- | --- |
+| `true` | Every point in the box has the same winner. The SDK retains a copy of the last successful box for future reads. |
+| `false` | `counterexample` gives a point inside the box and the actual winner there. Another point could be closer. |
+| `null` | The original function determines the current winner. No guarantee is available for the box. |
+
+The result also includes the current `winner`. The counterexample is null unless `stable` is false. `replace` clears both the remembered box and the radius. A successful check costs a comparison against each rival. Use it when many future reads may fall inside those bounds, or when you need the guarantee itself.
+
 ## Data contract
 
 Use plain records in dense, nonempty arrays. TwigJS borrows the rows you pass it. If you change a price in place, old results may still be cached. Make a new record, put it in a new array and call `replace` for every group affected.
@@ -101,4 +139,4 @@ For a score written as a constant $a$ plus a weighted sum of inputs, the SDK che
 
 $$|a| + \sum_j |b_j|\max(1, |L_j|, |U_j|) \le 2^{49}$$
 
-That leaves room for exact differences and the one-unit adjustment needed to break ties. A fractional field or an intermediate outside the bound sends the group back to the original function. So does a single-input group with more than 4,096 rows. [The cents example](../examples/exact-money.ts) shows why the SDK leaves rounding to you.
+That leaves room for exact differences and the one-unit adjustment needed to break ties. A fractional field or an intermediate outside the bound sends the group back to the original function. So does a single-input group with more than 65,536 rows. [The cents example](../examples/exact-money.ts) shows why the SDK leaves rounding to you.
