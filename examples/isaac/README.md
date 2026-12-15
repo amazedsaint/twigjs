@@ -1,8 +1,8 @@
-# Reproduce the shuttle measurements
+# Running the shuttle in Isaac Lab and MuJoCo
 
-To use the recorded data, build TwigJS and run `npm run cases -- robotics`. The normal test suite reads the CSVs. Use this page if you want to run the physics again.
+If you just want to change the order mix, run `npm run cases -- robotics`. That command reads the same CSVs the tests use. The steps below are for collecting a new set of timings.
 
-We generated these records on a DGX Spark with NVIDIA GB10, using CPU physics for both engines. The initial GPU launch failed to allocate a CUDA context. The published runs used `CUDA_VISIBLE_DEVICES=""` and `--device cpu` for Isaac Lab.
+We ran both engines on the CPU of a DGX Spark. The first attempt to launch PhysX on the GB10 failed to allocate a CUDA context, so the Isaac Lab commands below hide the GPU for that process.
 
 | Component | Version used |
 | --- | --- |
@@ -15,7 +15,7 @@ We generated these records on a DGX Spark with NVIDIA GB10, using CPU physics fo
 
 ## Run PhysX
 
-Start in the TwigJS repository root. Point `LAB` at a working Isaac Lab 3 launcher. We used the local launcher on the Spark, which loads the system OpenMP runtime before calling `isaaclab.sh`. Use the wrapper provided by your installation if it needs that setup. The script needs a headless installation with the PhysX backend.
+Start in the root of the TwigJS checkout. Set `LAB` to the launcher you normally use for headless PhysX scripts. On the Spark we used a wrapper that preloads the system OpenMP runtime before calling `isaaclab.sh`.
 
 ```bash
 set -eu
@@ -59,7 +59,7 @@ The diff compares fresh measurements to the files in the checkout. The Node test
 
 Both generators print samples 252–255 for the 480 Hz case discussed in the [experiment notes](../../docs/robotics.md). MuJoCo writes them to standard error so its CSV stays clean.
 
-We repeated the original one-step PhysX sweep in fresh processes at both rates. Each pair of CSVs matched byte for byte. A further run with the substep option set to one reproduced those files. Changing a solver build can shift a sample across a tolerance. Keep the original records for comparison.
+We repeated the original one-step PhysX sweep in fresh processes at both rates. Each pair of CSVs matched byte for byte. A further run with the substep option set to one reproduced those files. If your results differ, look at the unrounded samples first. A tiny difference in speed can be enough to move a whole tick.
 
 ## Read a row
 

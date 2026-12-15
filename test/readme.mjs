@@ -10,32 +10,35 @@ test('the processor guide reproduces the CPU and GPU boundaries', () => {
   ])
 })
 
-test('the README shuttle loop uses the measured shortlists and switches at 41', () => {
+test('the README timings come from the default shuttle run', () => {
   const checks = `
     const { readFileSync } = await import('node:fs')
-    const samples = readFileSync('examples/data/shuttle.csv', 'utf8').trim().split('\\n')
-      .slice(1).map(line => line.split(',').map(Number))
-    function eligible(um) {
-      const controls = []
-      for (let kd = 40; kd <= 140; kd += 10) {
-        const moves = samples.filter(([hz, k, , mm]) =>
-          hz === 240 && k === kd && [200, 400, 600].includes(mm))
-        if (moves.some(m => m[5] > um)) continue
-        const sum = kg => moves.reduce((t, m) => t + (m[2] === kg ? m[4] : 0), 0)
-        controls.push({kd, light: sum(2), heavy: sum(6)})
-      }
-      return controls
+    const { readShuttle, aggregate } = await import('./examples/playground/shuttle-model.js')
+    const data = readShuttle(readFileSync('examples/data/shuttle.csv', 'utf8'))
+    assert.deepEqual(rows, aggregate(data, 240, 0))
+    assert.equal(shift.stats().referenceCalls, 0)
+    for (let h = 0; h <= 100; h++) {
+      shift.setRate(h)
+      assert.equal(shift.winner(0), fastest(rows, h))
+      assert.equal(rows[shift.winner(0)].kd === 90, h === 47 || h === 48)
     }
-    assert.deepEqual(rows, eligible(10000))
-    assert.deepEqual(shortlist, eligible(1000))
-    const delta = h => rows.slice(0, 2).map(r => r.light * (100 - h) + r.heavy * h)
-      .reduce((a, b) => b - a)
-    assert.equal(delta(40), 60)
-    assert.equal(delta(41), -86)
-    assert.equal(shift.stats().referenceCalls, 1)
+    assert.equal(rows[fastest(rows, 45)].kd, 70)
+    assert.equal(rows[fastest(rows, 50)].kd, 100)
   `
   assert.deepEqual(runGuide('README.md', checks), [
-    [{ winner: 0, lo: 0, hi: 40 }, { winner: 1, lo: 41, hi: 100 }],
-    120, 130
+    90, [0, 46, 70], [47, 48, 90], [49, 54, 100], [55, 100, 120], 90, [49, 100]
+  ])
+})
+
+test('the robotics guide uses the recorded peaks to limit overshoot', () => {
+  const checks = `
+    assert.deepEqual(rows.map(r => r.kd), [110, 120, 130, 140])
+    assert.deepEqual(shortlist.map(r => r.kd), [130, 140])
+    assert.equal(profiles.find(r => r.kd === 90).peakUm, 34607)
+    assert.equal(time(rows[1], 40) - time(rows[0], 40), 60)
+    assert.equal(time(rows[1], 41) - time(rows[0], 41), -86)
+  `
+  assert.deepEqual(runGuide('docs/robotics.md', checks), [
+    120, [{ winner: 0, lo: 0, hi: 40 }, { winner: 1, lo: 41, hi: 100 }], 130
   ])
 })

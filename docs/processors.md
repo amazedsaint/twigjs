@@ -1,8 +1,8 @@
-# Choosing where to run a job
+# Waiting for a GPU
 
-## Start with the loop you already have
+A photo editor has 32 thumbnails to make. On an idle GPU we'd send the whole batch there. If there's a job with 3 ms left in front of us, it's quicker to finish on the CPU.
 
-In [the thumbnail worker](../examples/gpu-batch.ts), we start with decoded images. The CPU takes 200 µs per photo. The GPU takes 50 µs per photo including copies, plus 2,400 µs to set up the batch. These are example timings.
+The [worker](../examples/gpu-batch.ts) starts with decoded images. We use illustrative timings of 200 µs per image on the CPU and 50 µs on the GPU including copies. The GPU also takes 2,400 µs to set up the batch.
 
 ```ts
 import { compile } from '@twigjs/decision'
@@ -26,13 +26,11 @@ console.log(batch.intervals(0))
 // [{ winner: 0, lo: 1, hi: 16 }, { winner: 1, lo: 17, hi: 128 }]
 ```
 
-The `0` in `intervals(0)` picks the first list. Inside that list, `winner: 0` means CPU and `winner: 1` means GPU. Both ends of an interval are inclusive.
+Sixteen images save exactly enough time to pay for setup. The CPU comes first and keeps the tie. For 17 or more we use the GPU.
 
-TwigJS reads the comparison in `fastest`. The GPU saves 150 µs per photo, so 16 photos pay for setup exactly. The strict `<` keeps the CPU on a tie. **The GPU first wins at 17.** TwigJS gets that boundary from the arithmetic without calling `fastest` for every batch size.
+## A job enters the queue
 
-### Reuse the choice, recalculate the time
-
-Going from 32 photos to 33 changes the GPU estimate from 4 ms to 4.05 ms. The same device still wins. A 3 ms job ahead of us in the GPU queue changes the calculation itself.
+Adding a photo takes the GPU estimate from 4 ms to 4.05 ms. That calls for `setRate`. A new job ahead of us changes the cost of using the GPU at *every* batch size. That calls for `replace`.
 
 ```ts
 batch.setRate(33)                         // rate is the photo count here
@@ -52,7 +50,7 @@ Keep the returned handle around. Use `setRate` when the input changes and `repla
 
 By default, `winner` starts out calling your function. TwigJS waits for repeated use before building a table of intervals. In this example we asked for `intervals` up front, which is why the call count is zero.
 
-## Check a whole range of operating conditions
+## Sending a frame from a warehouse scanner
 
 The [warehouse scanner](../examples/edge-inference.ts) takes 48 ms to classify a part locally in this model. The remote GPU takes 9 ms plus the network round trip and queue time. At 24 ms on the network and 8 ms in the queue, remote wins by 7 ms.
 

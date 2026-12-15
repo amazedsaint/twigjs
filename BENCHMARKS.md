@@ -2,7 +2,7 @@
 
 ## Robot shuttle replay
 
-For the [shuttle](docs/robotics.md), a plain scan is the fastest way to get a winner on this trace. Run `node bench/shuttle.mjs` after building.
+For the [shuttle](docs/robotics.md) I’d stick with a loop if the only thing the caller wants is the winning index. There are eleven rows and we read each mix once. Even a lookup table barely gets a chance to pay for itself.
 
 | Method | Median time per 404 reads |
 | --- | ---: |
@@ -10,13 +10,11 @@ For the [shuttle](docs/robotics.md), a plain scan is the fastest way to get a wi
 | Build and read a 101-entry lookup table for each set of timings | 6.57 µs |
 | TwigJS 0.3 with the default planner | 21.63 µs |
 
-All methods start with the same four sets of rows from Isaac Lab. They read the 101 possible mixes once in order on each set. The direct scan visits every row each time. The lookup table fits into 101 bytes and gets rebuilt on every edit. TwigJS starts with a fresh `compileScore` handle in every session. The clock includes discovery, all three replacements and any interval construction. Each method writes every answer to a preallocated buffer. We compare all the outputs after timing.
+Run `node bench/shuttle.mjs` after building. Each session visits all 101 mixes in order on four sets of Isaac Lab timings. The lookup version rebuilds a 101-byte table on each edit. TwigJS starts each session with a fresh `compileScore` handle, so the clock includes discovery and all three replacements. Every method writes to a preallocated buffer. We compare the buffers after timing.
 
-These are decision costs only. Simulation and CSV aggregation are shared upstream work. This benchmark excludes rendering and the extra comparisons the playground uses to show a runner-up. A UI that needs the entire schedule can request it explicitly. This test measures ordinary winner reads.
+We start with the rows already summed. This leaves out simulation and CSV processing, which all methods share. The benchmark only reads winners. It doesn't draw the chart or find the runner-up.
 
-We used Node 22.23.4 on Linux arm64 on a DGX Spark. Each trial averaged 512 sessions. The table gives the median of 15 trials after six warmup batches, rotating method order. The Spark was shared with other work.
-
-[Benchmark code](bench/shuttle.mjs) · [Every timed sample](results/v0.3/shuttle.json)
+[Raw timings](results/v0.3/shuttle.json) from Node 22.23.4 on a shared DGX Spark, Linux arm64. Each trial averages 512 sessions. We ran six warmup batches and took the median of 15 trials, rotating the [implementations](bench/shuttle.mjs) each time.
 
 ## Interval construction in 0.3
 

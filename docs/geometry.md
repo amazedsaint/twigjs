@@ -1,23 +1,14 @@
-# How TwigJS finds the boundaries of a decision
+# How close is the next change?
 
-For a single input, `intervals(i)` gives the full schedule for group `i`. With several inputs, use `explain()` to find the closest change or `stability(box)` to check a set of limits you already have.
+Two of us are going to the airport for a five-day trip. The train costs $20 each, round trip. Driving costs $10 for gas and tolls, plus $12 a day to park.
 
-## Changing two inputs together
+Take the train. It's $40 against $70.
 
-In [the airport example](../examples/airport.ts), the train costs $20 a person for the round trip. Driving costs $10 for gas and tolls plus $12 per day of parking. Two people traveling for five days would pay $40 to take the train or $70 to drive.
+Now a friend wants to come along. Three tickets cost $60, so the train still wins. What if the two of us shorten the trip to three days instead? Driving drops to $46, still more than the two tickets.
 
-Try changing one thing at a time.
+Take the friend *and* shorten the trip and it's $60 by train against $46 by car. That's why the result of `explain()` has both `ranges` and `radius`.
 
-| Hold this fixed | The train still wins when… | Why |
-| --- | --- | --- |
-| Five parking days | Up to three people travel | Three tickets cost $60. Driving costs $70. |
-| Two travelers | You park for at least three days | Three days of parking plus the drive cost $46. Two tickets cost $40. |
-
-Can you use both limits at once? Try three people parking for three days. Tickets cost $60 and the car costs $46. **Each limit assumed the other number stayed put.**
-
-## Read the result
-
-Run `node examples/airport.ts` after building. At the starting point, `trip.explain()` gives these values.
+Run [airport.ts](../examples/airport.ts) with `node examples/airport.ts`. At the original two people and five days, `trip.explain()` returns
 
 ```js
 {

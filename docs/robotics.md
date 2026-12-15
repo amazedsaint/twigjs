@@ -1,99 +1,116 @@
-# One tick changed the shuttle's shift plan
+# Why PhysX picked 70 and MuJoCo picked 80
 
-We wanted to know when to change the damping on a shuttle that carries different loads. The example lets us set one gain before the shift. If we could switch freely on every move, we'd have a different problem.
+There's one order mix in the [shuttle demo](http://127.0.0.1:8080/examples/playground/shuttle.html) where the two simulators disagree. Click **Show the disagreement** and you'll land on it. The controller runs at 480 Hz, the longest move is 600 mm and 46 of the 100 sets are heavy.
 
-Run `npm run cases -- robotics` from a built checkout. To compare the two engines yourself, run `npm run play`, open [the shuttle](http://127.0.0.1:8080/examples/playground/shuttle.html) and click **Show the disagreement**.
+Here's what we got when we added up the settling times for the two fastest settings. Smaller is better.
 
-[Isaac Lab generator](../examples/isaac/shuttle.py) · [MuJoCo generator](../examples/isaac/check_mujoco.py) · [Reproduction instructions](../examples/isaac/README.md)
-
-## What the simulator measures
-
-We used a fixed rail and one sliding body. The carriage starts at rest at zero. On every control tick we command a force in newtons,
-
-$$F=\operatorname{clip}\big(800(x_{\rm target}-x)-k_d v, -80,80\big).$$
-
-Positions are in meters and velocity is in meters per second. We sweep the damping gain $k_d$ from 40 to 140 N·s/m in steps of 10. There are no contacts, friction or simulated travel stops. The rail constrains motion to one horizontal axis.
-
-Each run lasts three simulated seconds. A move settles at the first sample after the last violation of either limit.
-
-- Position error is at most 1 mm.
-- Absolute speed is at most 10 mm/s.
-
-We require at least another 100 ms of samples through the end of the run. A late violation invalidates an earlier crossing. The generator fails the sweep if any move lacks enough time in tolerance. This is an offline measure. You can't know at the first crossing that the shuttle will stay there.
-
-For each gain we simulated a 2 kg and a 6 kg moving mass at six distances. One set uses 200, 400 and 600 mm. The other adds 50 mm to each move. We ran both sets at 240 and 480 control updates per second. That's $11\times2\times6\times2=264$ moves per sweep. Each CSV row stores a settling tick and the peak sampled travel past the target, rounded to micrometers.
-
-## Where TwigJS comes in
-
-A shift has 100 sets. For a given gain, add the three light durations to get $L$ ticks and the three heavy durations to get $H$. With $p$ heavy sets, total settling time in ticks is
-
-$$T(p)=(100-p)L+pH=100L+(H-L)p.$$
-
-This is the score in [shuttle-model.js](../examples/playground/shuttle-model.js). A move can hit the 80 N limit and oscillate on the way to the target. None of that dynamics has to be linear. The shift total is linear in the count because we assume independent starts and repeat each recorded move unchanged.
-
-We give `compileScore` a row for every gain in ascending order. The lower gain keeps a tie. Call `setRate` for a different order mix. If a new run changes the timings, pass fresh rows to `replace`. The [playground](../examples/playground/shuttle.js) uses `intervals(0)` to draw the ranges.
-
-Here are the winners from [PhysX](../examples/data/shuttle.csv) at 240 Hz with the shorter distances and no overshoot limit.
-
-| Heavy sets | Gain in N·s/m | Light set in ticks | Heavy set in ticks |
-| ---: | ---: | ---: | ---: |
-| 0–46 | 70 | 262 | 782 |
-| 47–48 | 90 | 417 | 604 |
-| 49–54 | 100 | 473 | 545 |
-| 55–100 | 120 | 593 | 445 |
-
-At 47 heavy sets, $53\times417+47\times604=50{,}489$ ticks, or 210.371 s rounded. A slider sampled only at multiples of five would skip the entire range where gain 90 wins. The score excludes loading and the return trip. We never simulated a continuous shift.
-
-## The one disagreement
-
-Now change the rate to 480 Hz and use 46 heavy sets at the same distances. Compare the 600 mm light move with gain 80. At tick 253 the position error in both engines is less than a millimeter. Check the speeds.
-
-| Tick | PhysX speed in mm/s | MuJoCo speed in mm/s |
-| ---: | ---: | ---: |
-| 252 | 10.381020 | 10.346130 |
-| 253 | **10.033005** | **9.997760** |
-| 254 | 9.696508 | 9.661064 |
-
-The threshold is 10 mm/s. PhysX records 254 ticks for the move. [MuJoCo](../examples/data/mujoco.csv) records 253. The generators print the samples around this transition.
-
-| Gain | PhysX shift ticks | MuJoCo shift ticks |
+| Damping (N·s/m) | PhysX ticks | MuJoCo ticks |
 | ---: | ---: | ---: |
 | 70 | **100,538** | 100,538 |
 | 80 | 100,540 | **100,486** |
 
-There are 54 light sets. Changing just that one duration subtracts 54 ticks from the second row. A two-tick loss becomes a 52-tick win. The [test](../test/shuttle-physics.mjs) makes this single substitution in the PhysX records and reproduces the switch.
+The number that helped us track this down was 54. That's the difference between the two totals for gain 80. It's also the number of light sets in the shift.
 
-Of the 264 matched moves, 254 had the same settling tick and ten differed by one tick. Across both distance sets, both rates and all 101 mixes, the engines chose the same gain in 403 of 404 cases. These comparisons reuse the same moves. They aren't independent trials or an estimate of field accuracy.
+Each light set includes a 600 mm move with the 2 kg carriage. In [the PhysX CSV](../examples/data/shuttle.csv) that move takes 254 ticks. In [MuJoCo](../examples/data/mujoco.csv) it takes 253. To see why, look at the speed just as the shuttle comes to rest.
 
-## Which choices survive a timing error?
+| Tick | PhysX (mm/s) | MuJoCo (mm/s) |
+| ---: | ---: | ---: |
+| 252 | 10.381020 | 10.346130 |
+| 253 | 10.033005 | 9.997760 |
+| 254 | 9.696508 | 9.661064 |
+| 255 | 9.370567 | 9.335653 |
 
-Suppose any recorded duration can be off by one tick in either direction. Allow the errors for different gains to vary independently. A shift contains 300 moves. Any one gain can gain or lose at most 300 ticks.
+We chose a cutoff of 10 mm/s. At tick 253 both simulations already have the carriage within 1 mm of the target. MuJoCo just makes the speed cutoff. PhysX takes another tick.
 
-To challenge the current winner, add one tick to each of its moves and subtract one from each competing move. This assignment is possible under our assumption, and no other assignment makes a rival look better relative to the winner. The test is therefore exact for this error model.
+We [changed just that settling time](../test/shuttle-physics.mjs) in a copy of the PhysX data and ran the comparison again. Gain 80 went from losing by two ticks to winning by 52. You can reproduce the switch without touching the controller.
 
-A lead over every rival of more than 600 ticks is enough. At exactly 600, row order decides the tie. The [example](../examples/robot-shuttle.mjs) builds the stressed scores for each possible winner. The test independently checks every margin. **367 of 404 PhysX choices survive.** A failure of this check means a reversal is possible. Only one of the other 37 actually reversed in MuJoCo.
+## The rig
 
-## What happens if we refine the physics step?
+We modeled a single horizontal axis of a shuttle. A base is fixed to the world and a prismatic joint lets the carriage move along X. There's no contact model, and we've left out friction and end stops. The commanded force in newtons is
 
-The playground's 240 and 480 Hz settings change the controller rate along with the physics rate. To isolate the physics step, we ran PhysX again with the same command held for multiple steps. Control and measurement stayed at the original tick rate in each comparison.
+$$F=\operatorname{clip}\big(800(x_{\rm target}-x)-k_d v, -80,80\big).$$
 
-| Sweep | Moves with a different settling tick from the original PhysX run | Workloads with a different winning gain |
+We use meters and seconds. The proportional gain stays at 800 N/m. The eleven values of $k_d$ run from 40 to 140 N·s/m in steps of 10.
+
+Every move starts from rest at zero. We record three seconds, then work backwards to find the last time position error exceeded 1 mm or speed exceeded 10 mm/s. The next tick is the settling time. We insist on another 100 ms of samples in tolerance or the run fails. This matters with an oscillating carriage, which can pass through the target several times.
+
+The [Isaac Lab script](../examples/isaac/shuttle.py) runs 132 slides side by side. That's eleven gains at two masses and six distances. We run the batch once at 240 Hz and again at 480 Hz. The [MuJoCo version](../examples/isaac/check_mujoco.py) steps one joint at a time. Both scripts print the samples in the table above. [Instructions for running them](../examples/isaac/README.md)
+
+## What we counted as a shift
+
+For each shift we added the times for 100 sets of independent moves. In the default set the carriage travels 200, 400 and 600 mm. The longer set adds 50 mm to each trip. A set is either all light (2 kg) or all heavy (6 kg). We pick one gain for the whole shift.
+
+For example, at 240 Hz with gain 90, the light moves in the default set take 122, 141 and 154 ticks. That adds up to 417. The heavy set takes 604. With 47 heavy sets the total is
+
+$$53\times417+47\times604=50{,}489\text{ ticks}.$$
+
+That's the 210.371 seconds you see when the page loads. It's time spent settling. We didn't simulate a continuous shift or include the time to load the carriage and bring it back.
+
+The [command-line replay](../examples/robot-shuttle.mjs) and the page share the [same scoring function](../examples/playground/shuttle-model.js). To check it, we also added up each of the 300 moves separately for every gain. There are 101 possible mixes at each rate for each set of distances. That gives us 404 comparisons per sweep, all using the same 264 measurements.
+
+## Overshoot
+
+Back on the default 240 Hz run, there's a good reason to be wary of gain 90. On the 600 mm heavy move the carriage reached 634.607 mm.
+
+Suppose the job allows at most 10 mm of overshoot. We want the same setting available tomorrow even if the order mix changes, so we check every move with both masses. Here's the part of [robot-overshoot.mjs](../examples/robot-overshoot.mjs) worth borrowing. Filter the list before ranking it. The snippets below run from the root of the checkout.
+
+```ts
+import { readFileSync } from 'node:fs'
+import { compileScore } from '@twigjs/decision'
+
+const csv = readFileSync('examples/data/shuttle.csv', 'utf8')
+const moves = csv.trim().split('\n').slice(1)
+  .map(line => line.split(',').map(Number))
+  .filter(([hz, , , mm]) => hz === 240 && [200, 400, 600].includes(mm))
+
+const profiles = Array.from({ length: 11 }, (_, i) => {
+  const kd = 40 + 10 * i
+  const runs = moves.filter(m => m[1] === kd)
+  if (runs.length !== 6) throw Error('Missing a move for gain ' + kd)
+  const ticks = (kg: number) => runs.reduce((t, m) => t + (m[2] === kg ? m[4] : 0), 0)
+  return { kd, light: ticks(2), heavy: ticks(6), peakUm: Math.max(...runs.map(m => m[5])) }
+})
+
+const rows = profiles.filter(r => r.peakUm <= 10_000)
+const time = (r: typeof rows[number], h: number) => (100 - h) * r.light + h * r.heavy
+const shift = compileScore(time, [rows], 47, { domain: [0, 100] })
+console.log(rows[shift.winner(0)].kd) // 120
+console.log(shift.intervals(0))
+// [{ winner: 0, lo: 0, hi: 40 }, { winner: 1, lo: 41, hi: 100 }]
+```
+
+Only gains 110 through 140 make the cut. Going from 110 to 120 costs 59 ticks on each light set and saves 87 on each heavy one. That's why the switch happens at 41 heavy sets.
+
+For a tighter limit the list itself changes. Keep the new array around. The index you get back refers to that array.
+
+```ts
+const shortlist = profiles.filter(r => r.peakUm <= 1_000)
+shift.replace(0, shortlist)
+console.log(shortlist[shift.winner(0)].kd) // 130
+```
+
+The CSV stores peaks sampled at the controller rate, rounded to micrometers. A peak between samples can be higher. We'd need more than these readings to specify clearance on a machine.
+
+## How much does one tick matter?
+
+We found ten settling times that differed between engines. Each differed by exactly one tick. The other 254 matched. So we asked what would happen if we let *every* recorded time be off by up to a tick, independently.
+
+The worst case for today's winner is simple to construct. Add a tick to each of its moves and take one off every rival's moves. Each gain runs 300 moves, so this can erase a lead of 600 ticks. If the lead is exactly 600, the earlier row wins the tie.
+
+This gives an exact check under that assumption. Each term in the sum has a nonnegative count, so no other choice of timing errors can hurt the winner more. And the errors we just picked are allowed. The replay makes those edits and asks TwigJS for the winners again. The [test](../test/shuttle-physics.mjs) checks the margins directly.
+
+367 of 404 choices hold up. Of the 37 that could change, only the one at the top of this page actually changed in MuJoCo.
+
+## A smaller physics step
+
+The rate selector in the demo changes how often the controller wakes up. It also changes the physics step. To separate those effects we ran PhysX again, holding each command for two solver steps and then four. We kept reading the carriage at the original controller rate.
+
+| Compared with one PhysX step per update | Settling times that changed, out of 264 | Gains that changed, out of 404 |
 | --- | ---: | ---: |
-| [PhysX, one step](../examples/data/shuttle.csv) | 0 | 0 |
-| [PhysX, two steps per update](../examples/data/shuttle-2.csv) | 232 | 20 |
-| [PhysX, four steps per update](../examples/data/shuttle-4.csv) | 244 | 29 |
 | [MuJoCo, one step](../examples/data/mujoco.csv) | 10 | 1 |
+| [PhysX, two steps](../examples/data/shuttle-2.csv) | 232 | 20 |
+| [PhysX, four steps](../examples/data/shuttle-4.csv) | 244 | 29 |
 
-At four steps per update, 15 of those 29 changes occurred in cases that passed the one-tick check. Some durations shifted by as much as 48 ticks, outside the assumed bound. Even the two finer runs disagree on nine choices. We haven't established convergence.
+Fifteen of the 29 changes in the last row happened on workloads that passed the one-tick check. The check assumed a one-tick error. Here we saw differences of up to 48 ticks. Even the two finer runs still disagree on nine choices.
 
-The [regression tests](../test/shuttle-physics.mjs) compare TwigJS to a sum of individual move durations for every workload in every sweep. All **1,616 decisions** agree with the replay of their own inputs. That is the part we can check exactly.
-
-## Apply the motion requirement first
-
-With the initial 240 Hz settings, gain 90 wins on time at 47 heavy sets. Its largest sampled overshoot is 34.607 mm. If the requirement is at most 10 mm on every tested move, we have to remove that row before ranking the others.
-
-The [overshoot example](../examples/robot-overshoot.mjs) screens each profile against both masses over the shorter distance set, including moves absent from today's mix. That keeps the profile eligible for a later change in orders. The [README](../README.md) uses those remaining rows verbatim.
-
-A sampled peak can miss a larger excursion between ticks. This experiment doesn't establish a physical travel limit. The example is for comparing recorded profiles offline. A real installation would also have to account for load variation, drive limits and the actual motion between successive jobs.
-
-For other robotics problems, see [routing a tote and handling a booked dock](applications.md#robotics). Both use illustrative travel times or distances.
+We keep all four CSVs in the repo. TwigJS matches the direct sum in all 1,616 cases. If I were choosing a gain for hardware, the nine remaining disagreements are where I'd start measuring.

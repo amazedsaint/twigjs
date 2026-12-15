@@ -1,12 +1,8 @@
-# Debugging a missing fare range
+# Why did `intervals(0)` return `null`?
 
-The ticket picker recommends a discount card for 12 rides, but `intervals(0)` returns `null`. You can still show the recommendation. Leave out the line that says how long the card stays cheapest.
+In a copy of [rail-pass.ts](../examples/rail-pass.ts), change the reducer's `<` to `<=`. The script will throw `Expected exact fare ranges`. Here's why.
 
-To find out what happened, start with the tie at 12 rides. In the [rail pass example](../examples/rail-pass.ts), single tickets cost 180 cents a ride. The card costs 1,200 cents up front plus 80 cents a ride. Both come to 2,160 cents. Which one should the picker recommend?
-
-## Check the tie rule
-
-Here's a version that gives the discount card the tie. The key line is the `<=` in the reducer.
+At twelve rides both the discount card and single tickets cost 2,160 cents. The card comes second in the array. With `<=` it gets the tie. The selector still runs, but the interval table disappears.
 
 ```ts
 import { compile, discover } from '@twigjs/decision'
@@ -30,7 +26,7 @@ console.log(discover(preferLast))
 // { kind: 'unsupported', reason: 'require strict < or >, with first-index ties' }
 ```
 
-We only build intervals when the first row keeps a tie. Here the reducer picks the last matching row, so TwigJS runs the reducer on each read. If that's the fare policy, keep the code.
+TwigJS only builds intervals for a selector that keeps the first row on ties. If the fare policy really does give the card the tie, keep `<=` and let TwigJS run the reducer.
 
 If the card should win only when it saves money, use `<` in that same reducer. Here's the equivalent loop for that policy.
 
@@ -54,9 +50,9 @@ console.log(discover(preferFirst).kind)  // 'min'
 console.log(tickets.explain(0).above)    // { rate: 13, winner: 1 }
 ```
 
-At 13 rides the card saves 100 cents. The new rule changed the recommendation at 12, so include that exact case in your tests.
+At 13 rides both versions recommend the card. It saves a dollar. A test that covers only 13 rides won't catch the difference.
 
-## Check the rows that arrived from the API
+## Same loop, different units
 
 `discover` inspects the function without running it. It hasn't seen the fares yet. For instance, the same loop still matches if a service starts sending decimal dollars.
 

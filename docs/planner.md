@@ -1,6 +1,6 @@
-# Updating a quote table
+# What gets rebuilt when a quote changes?
 
-On a print order screen, the quantity field controls prices for flyers and posters. When the user changes the quantity, both prices move. When a shop changes its setup fee for flyers, the poster quotes are still good.
+A customer types 60 into the quantity field. We need a quote for 60 flyers and another for 60 posters. Later the print shop raises its setup fee for flyers. There's no reason to redo the poster comparison.
 
 We use separate groups for those two products. Each group lists the local copy shop first and the print shop second. Prices are in cents.
 
@@ -18,7 +18,7 @@ console.log([...at60])                   // [1, 0]
 console.log(price(flyers[at60[0]], 60))  // 960
 ```
 
-The print shop wins the 60-flyer order at 960 cents. The local shop charges 1,080. **The index tells you which quote to price.** Use the current quantity to calculate the amount you display.
+At 60 copies the print shop charges $9.60 for flyers and the local shop charges $10.80. A customer who changes the order to 61 still wants the print shop, but showing $9.60 would be wrong. Run `price` on the selected row with the current quantity.
 
 ## Read the rows on screen
 
@@ -60,7 +60,7 @@ Passing the old array back to `replace` does nothing. Mutating a row in place ca
 
 ## Watch the planner change modes
 
-Run `node examples/activity.ts` after building. The [example](../examples/activity.ts) shows all 80 products for the first twelve quantities, then opens one product. With the default settings, these are the interesting points in the log.
+Run `node examples/activity.ts`. The [script](../examples/activity.ts) quotes all 80 products while the customer drags the slider, then shows just one product from quantity 13 on. Notice how long the shared index sticks around.
 
 | Quantity | Visible groups | `mode` | `retained` | What happened |
 | ---: | ---: | --- | ---: | --- |

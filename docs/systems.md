@@ -1,25 +1,23 @@
-# Hardware and networking decisions
+# How long can we afford to spend in gzip?
 
-A gateway has 1,024 pressure readings to send. Each batch is different, so we pay for compression every time. How slow does the link have to be for gzip to save time?
-
-The [compression example](../examples/compression.mjs) measures a gzip round trip on your machine. Build TwigJS once, then try it on the sample readings and a file of your own.
+On one run the [gateway example](../examples/compression.mjs) saved 42,111 bytes on a batch of pressure readings. On a 1 Gb/s link that buys about a third of a millisecond. We timed a compression and decompression round trip to see whether it would fit.
 
 ```sh
 node examples/compression.mjs
 node examples/compression.mjs README.md
 ```
 
-The first command generates the readings. The second uses a file of your choice, up to 1 MiB. Both run offline. Try a file you've already compressed. It may get bigger.
+With no arguments the script generates 1,024 readings. Pass it any local file up to 1 MiB to measure your own payload. It never sends the file anywhere.
 
-## Turning bytes saved into a time budget
+## Counting nanoseconds per byte
 
 In one set of runs, a 48,319-byte JSON batch shrank to 6,208 bytes. That's 42,111 bytes we can skip sending.
 
 On a link delivering 1 Gb/s of payload, each byte takes 8 nanoseconds. Saving those bytes buys **336,888 ns**, about a third of a millisecond. Spend more than that compressing and decompressing the batch, and you finish sooner by sending the original.
 
-At 100 Mb/s, you have ten times as long. The bytes didn't change. The value of saving a byte did.
+Drop the link to 100 Mb/s and the same work can take ten times as long.
 
-Here's the whole score. The raw row has zero codec time. Each row's byte count comes from the actual payload.
+We use nanoseconds per byte as the input, so transmission time is a multiplication.
 
 ```ts
 import { compileScore } from '@twigjs/decision'
@@ -46,9 +44,9 @@ console.log(upload.winner(0))           // 0, raw
 console.log(upload.explain(0).above)    // { rate: 9, winner: 1 }
 ```
 
-Raw wins by **109 nanoseconds**. That's a reason to measure again before changing a production policy. TwigJS can tell you exactly where the formula flips. It can't promise that tomorrow's measurements will land on the same side.
+Sending the raw bytes wins by 109 ns. I wouldn’t change the default on that margin. We repeated the measurement in fresh processes.
 
-### Comparing the median with the slow tail over 12 runs
+### Twelve runs on the same input
 
 We started a fresh Node process for each run on Linux x64 with Node 24.24.0. Each process warmed up five times, then timed 41 complete gzip level 1 and gunzip pairs. The timer includes buffer allocation inside those calls. We verified that each decoded buffer matched the input after stopping the timer.
 
@@ -62,9 +60,9 @@ The table counts how often gzip had the lower **modeled** time. Each row uses th
 
 The [per-run measurements](../results/v0.2/compression.csv) include the median and the 37th ordered observation out of 41. To repeat the experiment in a shell, run `for i in {1..12}; do node examples/compression.mjs; done` in Bash.
 
-We measured the codec and modeled transmission. We used elapsed time on one machine for both endpoints and assumed each stage finishes before the next one starts. No network traffic was timed. These numbers say nothing about how fast TwigJS runs. [The SDK benchmarks](../BENCHMARKS.md) measure that separately.
+Both halves of the codec ran on one machine. Transmission time is calculated, and we assume there's no overlap. If your gateway can start sending while it's still compressing, measure the elapsed time at the receiver. For a cached download, you may have paid for compression hours ago.
 
-In a real deployment, measure compression on the gateway and decompression on the receiver. If they overlap with transmission, time the complete pipeline. A cached download may have paid the compression cost hours ago. Charging it on every request would give the wrong answer. If you only pay for bytes, the [dashboard guide](dashboard.md) shows how to price a message from its serializer.
+If you pay by the byte, the [dashboard example](dashboard.md) works directly with encoded lengths. For the cost of the SDK itself see [benchmarks](../BENCHMARKS.md).
 
 ## Picking a mirror for a software update
 
@@ -92,14 +90,10 @@ A radio on a fixed schedule gets one 450 µs slot per frame. It can fit eight or
 
 The ninth reading pushes the raw batch into a second slot. At thirteen, both formats take two slots. [The packet example](../examples/packet-batching.ts) uses `Math.ceil` to count them. TwigJS keeps the original calculation and returns null bounds. Guessing a single switch from the results at 8 and 13 would miss every win in between.
 
-## Using measurements from your own devices
+## A sensor that wakes too late
 
-The [processor guide](processors.md) walks through the code for the image worker and the warehouse scanner.
+In [sensor-sleep.ts](../examples/sensor-sleep.ts) the board is idle for 250 ms. Standby uses 55 µJ. Deep sleep uses 28 µJ. Deep sleep also takes 800 µs to wake.
 
-**An image worker.** In [the thumbnail example](../examples/gpu-batch.ts), an idle GPU saves 150 µs per image after transfers. Its 2,400 µs setup cancels those savings at 16 images. With 3,000 µs of work ahead of you, it takes 36 images just to tie. Measure the time until pixels are available to the caller. Stopping the timer when the GPU accepts the job leaves most of the work out.
+If the interrupt handler has to run within 200 µs, drop deep sleep from the list before comparing energy. Give it a millisecond and deep sleep becomes the better choice for gaps longer than 100 ms. These numbers are illustrative. Include the energy spent entering and leaving each mode when you measure your own board.
 
-**A battery-powered sensor.** [The sleep example](../examples/sensor-sleep.ts) first removes any mode that wakes too slowly for a switch interrupt. With a 1 ms deadline, deep sleep saves energy for gaps longer than 100 ms. With a 200 µs deadline its 800 µs wake time disqualifies it, however long you expect to sleep. During a 250 ms gap, standby uses 55 µJ. Deep sleep would use 28 µJ. Use the board's own wake measurements and include entry and exit energy.
-
-**A warehouse scanner.** In [the inference example](../examples/edge-inference.ts), remote execution starts 7 ms ahead. Network delay and queue time can each rise by 7 ms if the other stays still. When both rise by 4 ms, the device finishes first. Run `npm run play` and open [the interactive map](http://127.0.0.1:8080/examples/playground/edge.html). The outlined area shows exactly how far both inputs may move together. [How the SDK finds that area](geometry.md).
-
-These last examples use illustrative numbers. Treat the code as a way to ask a question of your measurements. If the two workers give different results, decide which results are acceptable before comparing their times.
+The same issue comes up when [queueing work on a GPU](processors.md). Time the job until the pixels are available to the caller. Stopping at the point where the GPU accepts the work leaves most of the wait out.

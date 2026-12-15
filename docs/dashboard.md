@@ -1,21 +1,17 @@
-# Picking a wire format for a live inventory screen
+# Sending inventory updates over a socket
 
-A warehouse has 90 bins. Most updates touch a handful of them. After a stocktake, almost every bin can change.
+The warehouse screen has 90 bins. At 37 changed bins a JSON patch takes exactly as many bytes as the entire inventory. We could put `if (changes.length >= 37)` in the sender and be done with it.
 
-We want to send each client the smaller JSON message it can apply. The first decision belongs in the protocol handler. A client still on revision 40 can't apply a patch from 41 to 42, even if the patch is only 56 bytes.
+Then a client asks for the edits as pairs. Same inventory, same 37 changes, only 476 bytes on the wire. Sending a snapshot would cost 920.
 
-The second decision is about size. That's where we use TwigJS.
-
-## Start with the bytes
-
-The [runnable example](../examples/dashboard-refresh.ts) sends edits as objects. Here we'll also support a client that negotiated a more compact encoding for the same edits.
+Here's how to get both cutoffs from the serializer. The [standalone example](../examples/dashboard-refresh.ts) covers the object format. We'll add pairs here.
 
 | Format | One edit on the wire |
 | --- | --- |
 | Object | `{"bin":"A10","qty":201}` |
 | Pair | `["A10",201]` |
 
-These snippets run in order. We're sending revision 42. Bin IDs run from A10 to A99, quantities have three digits, and each changed bin appears once. No compression. We count the UTF-8 body and leave transport headers out.
+We're sending revision 42. Bin IDs run from A10 to A99 and each quantity has three digits. Each changed bin appears once. We count the uncompressed UTF-8 body, leaving out transport headers.
 
 ```ts
 import { compileScore } from '@twigjs/decision'
@@ -68,11 +64,11 @@ Each client format gets a group. Within both groups, index 0 means snapshot. We 
 | 73 | 1,784 B | 908 B | 920 B |
 | 74 | 1,808 B | 920 B | 920 B |
 
-At 37 changes, clients looking at exactly the same dashboard should get different messages. The cutoff belongs to the **encoding**, so a global `if (count >= 37)` would waste 444 bytes on the pair client.
+With pairs we can send 73 edits before the snapshot catches up.
 
-## Put the revision check in the send path
+## The client missed an update
 
-Here the caller has already computed a nonempty diff from revision 41. The client can be behind or up to date. A current client needs no message.
+A client still on revision 40 can’t use a patch from 41 to 42, even if only one bin changed. We can skip the size comparison for that client. We can also skip it for a client already on 42.
 
 ```ts
 function chooseUpdate(clientRev: number, format: Format, count: number) {
@@ -94,7 +90,7 @@ Call `setRate` and `winner` together. The handle owns a mutable count. If you `a
 
 ## Where this breaks
 
-A quantity of 1,000 takes another byte. A bin named `A7` saves a byte. Once the width varies, a single edit no longer tells you the size of every edit. TwigJS sees the numbers you gave it. It can't detect a change in your JSON schema.
+The first time a bin goes from 999 units to 1,000, `bytes(snapshot)` changes. If the new quantity appears in the patch too, that grows by one byte as well. The cutoff can move when a *different* bin changes later and the extra digit appears only in the snapshot.
 
 If the new format still has fixed widths, recalculate the rows and call `refresh.replace(group, newRows)`. If the number of bins exceeds the declared domain, create a new handle. For variable-width payloads, use the actual encoded lengths or derive a model that accounts for the extra bytes.
 

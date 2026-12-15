@@ -1,6 +1,6 @@
 # TwigJS API
 
-Import from `@twigjs/decision`. The SDK returns a handle that remembers the current input and the rows you supplied. Keep one handle per independently updated decision. For example, two downloads with different sizes should have their own handles if their reads can interleave.
+Import from `@twigjs/decision`. Each call below returns a handle with its own current input. Keep the handle for as long as you need the comparison. If two downloads can change size independently, give them separate handles.
 
 | Entry point | Function you supply | Result |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Import from `@twigjs/decision`. The SDK returns a handle that remembers the curr
 
 Use `compile` if you already have a loop or reduction that picks a row. It must return a valid zero-based index. See [the thumbnail worker](../examples/gpu-batch.ts). For either scoring API, the lowest score wins by default. Pass `kind: 'max'` to pick the highest score. The first row wins a tie.
 
-**A winner is a position in the current array.** Resolve it against the same rows you passed to the SDK. In the [inspection planner](../examples/robot-inspection.ts), row 2 refers to the 80 m dock. After a booking removes that dock, row 2 wins again. It's now the 120 m dock.
+`winner` returns an array index. After `replace`, look up that index in the new array. In the [inspection planner](../examples/robot-inspection.ts) the winning index is 2 before and after a booking. The dock moves from 80 m to 120 m.
 
 ## One input shared by several lists
 

@@ -1,28 +1,16 @@
-# Twelve worked examples
+# Notes on the examples
 
-From a built checkout, run `npm run cases` for everything. Use `npm run cases -- robotics` to start with the shuttle. Other choices are `biology`, `web`, `simulations` and `business`.
-
-Each script checks the result a second way. The shuttle examples use simulated trajectories, and the penguin audit uses published field observations. The remaining examples use constructed inputs. See the [benchmarks](../BENCHMARKS.md) for SDK runtime measurements.
+These are the calculations behind `npm run cases`. The [example index](../examples/README.md) lists the individual commands. The shuttle timings come from physics simulations and the penguin measurements come from field records. We made up the other inputs so you can check the arithmetic by hand.
 
 ## Robotics
 
-### Selecting one controller for the whole shift
+For the two shuttle programs, see [why the simulators disagreed](robotics.md) and [what happens with a 10 mm overshoot limit](robotics.md#overshoot).
 
-[Shuttle controller](../examples/robot-shuttle.mjs) · [Interactive replay](http://127.0.0.1:8080/examples/playground/shuttle.html)
-
-We can count tomorrow's heavy jobs before the shift starts. The [shuttle experiment](robotics.md) uses `compileScore` to compare eleven damping gains using measured settling times from Isaac Lab and MuJoCo. At 240 Hz on the shorter set of moves, gain 90 wins at exactly 47 and 48 heavy sets per hundred. The program checks the complete schedule by summing the individual moves, then tests how much a one-tick timing error can change the decision.
-
-### Screening out excessive overshoot
-
-[Overshoot limit](../examples/robot-overshoot.mjs)
-
-The quickest profile at 47 heavy sets overshot by 34.607 mm. The script applies a peak overshoot requirement to every move at both masses, then passes the surviving rows to `replace`. With a 10 mm limit, gain 110 wins through 40 heavy sets. At 41, gain 120 takes over. A 2 mm limit leaves gain 120 fastest at every mix. The [README](../README.md) shows the selector and its inputs.
-
-### Routing a tote to packing
+### The lift or the west aisle?
 
 [Warehouse trip planner](../examples/robot-picking.ts)
 
-A warehouse robot has a choice of routes to packing. East takes the lift. West crosses the same busy aisle twice. A bypass takes 65 seconds.
+The route to packing usually goes east, via the lift. A robot going west has to cross the same busy aisle twice. It can also take a 65-second detour and avoid both waits.
 
 We sum the fixed legs once and count how often each wait appears in the trip log. With lift wait $L$ and the same wait $C$ at each crossing, the route times in seconds are
 
@@ -32,9 +20,9 @@ For a live estimate, pass the current waits to `pick.setInputs`. For a dispatch 
 
 East takes at most 50 seconds in that range and West takes at least 50. East comes first in the route list, so it wins all 20 pairs, including the tie. Raise the lift limit to 12 seconds. Only $(L,C)=(12,4)$ changes the answer. West takes 50 seconds and East takes 51.
 
-The independent check replays each leg for all 861 integer wait pairs in $[0,40]\times[0,20]$. If the two aisle waits can differ, give each its own input. Multiplying a single wait by two assumes they move together.
+We replayed every leg for the 861 whole-second wait pairs in $[0,40]\times[0,20]$. If the two aisle waits can differ, give each its own input. Multiplying a single wait by two assumes they move together.
 
-### Reassigning an inspection robot when a dock gets booked
+### Someone booked the 80 m dock
 
 [Rail inspection schedule](../examples/robot-inspection.ts)
 
@@ -47,17 +35,17 @@ A robot returns to its dock after every job. Eight stops are already booked, wit
 | 80 m | $932+74n$ | 6–9 |
 | 120 m | $1568+6n$ | 10–24 |
 
-With eight extra jobs, the 80 m dock gives 1,524 m. When another team books it, `shift.replace(0, remaining)` installs the shorter list. **The winning index is still 2.** It now points to the 120 m dock, which adds 92 m. Resolve the index against the list you just passed in.
+With eight extra jobs, the 80 m dock gives 1,524 m. When another team books it, `shift.replace(0, remaining)` installs the shorter list. Log the index and you'll see `2` both times. Log the dock position and you'll see it move to 120 m. Looking up the new index in the old list would hide 92 m of extra travel.
 
-The check reconstructs the outbound and return legs for every workload from 0 to 24 extra jobs. It compares the complete schedule before and after the booking.
+The script adds up the round trips with and without that dock for 0 through 24 extra jobs.
 
 ## Biology
 
-### Checking a field notebook's suggested match
+### Two penguins worth looking at
 
 [Audit](../examples/penguin-review.mjs) · [Distance calculation](../examples/playground/penguin-model.js) · [Data and credits](../NOTICE.md)
 
-The notebook suggests the species whose average bill measurements are closest to the ones a reviewer entered. We want to flag suggestions that could change with a small edit to the measurements.
+Open [the notebook](http://127.0.0.1:8080/examples/playground/birds.html) with `npm run play` running. On record 110 it's possible to change the suggested species by editing the measurements slightly. On 112 you can try every point in the grid and still get the wrong match.
 
 Of the 344 [Palmer penguin records](../examples/data/penguins.csv), two lacked bill measurements. We used the 223 complete pairs from 2007 and 2008 to compute these means, rounding each to 0.1 mm. We held out the 119 pairs from 2009.
 
@@ -82,14 +70,14 @@ The audit also calculates the original squared distances at each 0.1 mm step. Th
 | Same profile throughout | 90 | 11 | 101 |
 | At least one change | 4 | 14 | 18 |
 
-Run `npm run play` and open the [penguin viewer](http://127.0.0.1:8080/examples/playground/birds.html). The viewer preserves CSV row numbers, starting at one after the header.
+The record numbers are CSV rows, counting from one after the header.
 
 - **Row 110** measures 43.2 × 19.0 mm. Adélie wins at 120 of the 121 points. At 43.7 × 18.5 mm, Adélie and Chinstrap each score 2,500 in squared distance. Gentoo wins with 2,458. Changing either coordinate alone would miss it.
 - **Row 112** says Adélie. Chinstrap is closest at every point. A review queue that only shows unstable results would miss this disagreement and ten others.
 
 In a review UI, keep “sensitive to measurement changes” separate from “disagrees with the field record.” Stability alone can't tell you which species the observer saw.
 
-### Choosing two survey sites on a time budget
+### A bird survey cut short by an hour
 
 [Survey planner](../examples/bird-survey.ts)
 
@@ -99,11 +87,11 @@ The planner takes the union of each pair of checklists once. It passes two lists
 
 With six hours available, eight pairs fit. Grove and Lake score $11+w$. Reeds and Fen score $5+4w$. At $w=2$ four pairs tie at 13 and Grove and Lake come first in the list. At $w=3$ Reeds and Fen win with 17. With five hours, neither pair fits. Lake and Hill win through weight 3 and Fen and Hill take over at 4.
 
-The verifier looks up each species ID on both checklists for every feasible pair. It checks `intervals` and `winner` for weights 1 through 12 under both budgets.
+As a cross-check, the script looks up each species on both checklists for every pair of sites that fits the schedule, for weights 1 through 12.
 
 ## Simulations
 
-### Choosing checkpoint spacing before a replay session
+### The 41st jump in a replay
 
 [Checkpoint planner](../examples/simulation-checkpoints.ts)
 
@@ -117,9 +105,9 @@ Pass one row per spacing to `compileScore`. Read `viewer.intervals(0)` to pick a
 
 This comparison includes the initial cost of writing checkpoints. If you've already saved them, that cost is sunk. If users mostly scrub the last few frames, recompute `seekMs` with weights from their actual targets.
 
-The verifier walks all 600 targets for each of five policies and checks every jump count from 0 through 300.
+We checked the mean by visiting all 600 targets for each of five policies, then compared the plans for 0 through 300 jumps.
 
-### Picking the next event in a parcel room
+### A cart arrives three seconds late
 
 [Event simulator](../examples/simulation-events.ts)
 
@@ -131,7 +119,7 @@ The independent simulation ticks once per second. It checks the cart before labe
 
 ## Web apps
 
-### Deciding whether to index a product catalog
+### How many filters before a catalog refresh?
 
 [Product filters](../examples/search-index.ts)
 
@@ -141,9 +129,9 @@ The launch catalog has six products. A scan needs $6q$ calls to `Set.has`. Build
 
 Add two products, then call `search.replace(0, plans(expanded))`. The comparison becomes $8q$ against $31+q$. Now the fifth query is enough.
 
-The verifier counts calls over 0–24 queries on both catalogs and checks that the same IDs come back in the same order, including an empty result. This model gives each call equal weight. Measure browser latency separately.
+The example counts calls for 0 through 24 queries and compares the product IDs in order, including the empty result. A `Set.has` and a `Map.set` both count as one call here. To find the actual crossover on a phone, time the two implementations on that phone.
 
-### Choosing a dashboard update format
+### An inventory patch bigger than the snapshot
 
 [Dashboard refresh](../examples/dashboard-refresh.ts) · [Integrating two wire formats](dashboard.md)
 
@@ -157,7 +145,7 @@ The example runs `JSON.stringify` and `TextEncoder` on both messages at every co
 
 ## Business apps
 
-### Ordering sandwiches for a café
+### Another tray of sandwiches?
 
 [Inventory order](../examples/inventory-order.ts)
 
@@ -187,4 +175,4 @@ At $(s,d)=(40,30)$, shipping four from the store and six from the depot costs 6,
 
 Raise the store limit to 55 cents. `orders.stability` returns the only pair in the enlarged range that changes the split. At $(55,15)$ both plans cost 6,150 cents. The tie goes to the depot because the plans are ordered to preserve store inventory.
 
-The verifier tries all $2^{10}$ assignments at each of $61^2$ surcharge pairs. For each pair, eleven assignments need more than eight store units. That leaves **3,769,373 feasible invoices** to check against the nine-plan model.
+A useful check here is to forget that the parcels are identical. Assign each one to the store or the depot and total the bill. Of the $2^{10}$ assignments, eleven exceed the store’s stock. Across $61^2$ surcharge pairs that gives us 3,769,373 valid invoices to compare with the nine plans.
