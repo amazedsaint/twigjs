@@ -1,6 +1,7 @@
 import { discoverVectorScore } from "./discover.js";
 import type { Expr } from "./discover.js";
 
+const EMPTY: number[] = [];
 type Point = Record<string, number>;
 type Domain<P> = { [K in keyof P]: readonly [number, number] };
 
@@ -139,9 +140,12 @@ export function compileVector<R, P extends { [K in keyof P]: number }>(
       if (i === w) continue;
       const slack = costs[i] - costs[w] - (i < w ? 1 : 0);
       let norm = 0;
-      const diff = vectors[w].slice(1).map((a, j) => a - vectors![i][j + 1]);
+      // Ordinary reads only need the norm. Allocate a direction vector when
+      // someone actually asks for a witness.
+      const diff: number[] = full ? vectors[w].slice(1) : EMPTY;
       for (let j = 0; j < keys.length; ++j) {
-        const slope = diff[j];
+        const slope = vectors[w][j+1] - vectors[i][j+1];
+        if (full) diff[j] = slope;
         norm += Math.abs(slope);
         if (!full || !slope) continue;
         const reach = quotient(slack, Math.abs(slope));
@@ -171,7 +175,7 @@ export function compileVector<R, P extends { [K in keyof P]: number }>(
     }
     cache = {at: inputs, winner: w, radius};
     if (!full) return plain;
-    const ranges = Object.fromEntries(keys.map((k,j) => [k, [lo[j], hi[j]]])) as Domain<P>;
+    const ranges = Object.fromEntries(keys.map((k,j) => [k, [lo[j], hi[j]] as const])) as Domain<P>;
     const counterexample = witness ? {inputs: object(witness), winner: choose(witness).winner} : null;
     return {winner:w, radius, ranges, counterexample};
   }
