@@ -18,7 +18,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm pack --dry-run
-      - name: Load the shipping example in Chrome
+      - name: Load both playgrounds in Chrome
         if: matrix.node == 24
         run: |
           node scripts/play.mjs &
@@ -31,4 +31,10 @@ jobs:
               --virtual-time-budget=2500 --dump-dom http://127.0.0.1:8080/ > "$RUNNER_TEMP/demo.html"
             grep -F 'id="winner">Box<' "$RUNNER_TEMP/demo.html"
             grep -F 'id="interval">$0.00 to $3.00<' "$RUNNER_TEMP/demo.html"
+            timeout 45s google-chrome --headless --disable-gpu --disable-background-networking \
+              --user-data-dir="$(mktemp -d)" --window-size="$width,940" \
+              --virtual-time-budget=2500 --dump-dom http://127.0.0.1:8080/examples/playground/edge.html > "$RUNNER_TEMP/edge.html"
+            grep -Fq 'id="winner">Remote<' "$RUNNER_TEMP/edge.html"
+            grep -Fq 'id="total">41 ms<' "$RUNNER_TEMP/edge.html"
+            grep -Fq 'id="interval">Up to ±3 ms each<' "$RUNNER_TEMP/edge.html"
           done

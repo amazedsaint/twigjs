@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>On device or in the cloud? · TwigJS</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./edge.css">
+  <link rel="icon" href="data:,">
+  <script type="module" src="./edge.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="30" height="30" fill="none" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M7 28L21 5M13 18l11-2M13 18L8 8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="21" cy="5" r="4"/><circle cx="24" cy="16" r="4"/><circle cx="8" cy="8" r="4"/>
+      </svg>
+      TwigJS
+    </div>
+    <span>Decision playground</span>
+    <button type="button" id="reset">Reset example</button>
+  </header>
+  <main>
+    <h1>On device or in the cloud?</h1>
+    <p class="lead">A warehouse scanner takes 48 ms to identify a part from a photo.
+      A remote GPU takes 9 ms, once it gets the photo and clears its queue.
+      How much delay can you afford?</p>
+    <p id="loading" role="status">Loading TwigJS… Build the SDK and run npm run play to use this page.</p>
+    <section class="workspace" id="panel" hidden>
+      <div class="plot">
+        <div class="controls">
+          <div>
+            <div class="top"><label for="network">Network trip</label><output for="network" id="netTime"></output></div>
+            <input type="range" min="0" max="100" value="24" id="network">
+          </div>
+          <div>
+            <div class="top"><label for="queue">GPU queue</label><output for="queue" id="waitTime"></output></div>
+            <input type="range" min="0" max="50" value="8" id="queue">
+          </div>
+        </div>
+        <div class="legend">
+          <span class="box">Remote</span><span class="compact">On device</span>
+        </div>
+        <svg id="map" viewBox="0 0 480 288" role="img" aria-label="Winning worker for each pair of network and queue delays"></svg>
+        <p class="caption">The dot is your current job. Inside the outlined area, both delays can change together and the same worker still wins. The diamond marks a closest switch.</p>
+      </div>
+      <div class="answer" aria-live="polite">
+        <div>
+          <div class="eyebrow">Fastest result</div>
+          <div class="top"><strong id="winner"></strong><span id="total"></span></div>
+          <p id="gap"></p>
+        </div>
+        <div class="explanation">
+          <div class="eyebrow">When both delays change</div>
+          <div id="interval"></div>
+          <p id="next"></p>
+          <button type="button" id="jump">Jump to the switch</button>
+        </div>
+        <div>
+          <div class="eyebrow">When only one changes</div>
+          <p id="limits"></p>
+        </div>
+      </div>
+    </section>
+    <h2>Where the time goes</h2>
+    <p id="math"></p>
+    <p class="caption">These are example times. The network trip includes uploading the photo and receiving the answer.
+      Work happens in sequence. Both workers return the same result, and the remote worker wins ties.</p>
+    <p><a href="./index.html">Try one input instead with the shipping calculator</a></p>
+  </main>
+</body>
+</html>

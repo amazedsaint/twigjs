@@ -6,7 +6,7 @@
 | A function that prices one option at a time | `compileScore` | [After-school care](../examples/after-school.ts) |
 | A score that depends on several inputs at once | `compileVector` | [Train fares and airport parking](../examples/airport.ts) |
 
-All three return a handle you can keep as the user edits a form. A winner is the zero-based index of a row in your array. If the screen also shows a bill or an arrival time, calculate that value using the current inputs. A bus can stay the fastest way home even after the wait goes up by a minute.
+Keep the returned handle as the user edits a form or a new measurement comes in. A winner is the zero-based index of a row in your array. If the screen also shows a bill or an arrival time, calculate that value using the current inputs. A bus can stay the fastest way home even after the wait goes up by a minute.
 
 ## One changing number
 
@@ -26,7 +26,7 @@ console.log(care.explain(0))
 
 **Why the extra brackets around `plans`?** A group is one list of competing offers. If a school offers separate prices for two campuses, pass `[northPlans, southPlans]`. Both campuses will use the number of days selected on the calendar. `winner(0)` picks a plan at the north campus. `winner(1)` picks one at the south campus.
 
-The one-input API calls the number that changes the **rate**. Here it means days. The domain sets the smallest and largest day counts the calendar accepts, including both endpoints.
+The one-input API calls the number that changes the **rate**. Here it means days. In the [GPU scheduler](../examples/gpu-batch.ts) it means images in a batch. A different batch size calls for `setRate`. A new queue estimate changes a worker’s score, so use `replace`. The domain sets the smallest and largest day counts the calendar accepts, including both endpoints.
 
 ```ts
 care.setRate(12)
@@ -64,7 +64,7 @@ If `hi` is 20 and `above` is null, the offer wins through the last day you allow
 
 ## Several changing numbers
 
-`compileVector(score, rows, inputs, { domain, kind? })` takes **one list** of candidates. In the [airport example](../examples/airport.ts), each trip has a passenger count and a number of parking days. Both matter to the same choice.
+`compileVector(score, rows, inputs, { domain, kind? })` takes **one list** of candidates. In the [airport example](../examples/airport.ts), each trip has a passenger count and a number of parking days. Both matter to the same choice. The [scanner](../examples/edge-inference.ts) does the same thing with two delays measured in milliseconds.
 
 ```ts
 import { compileVector } from '@twigjs/decision'

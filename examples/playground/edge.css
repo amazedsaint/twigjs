@@ -1,0 +1,14 @@
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.controls input { display: block; width: 100%; margin: 8px 0 0; height: 24px; accent-color: var(--green); }
+output { font-weight: 660; color: var(--green); }
+#map { display: block; width: 100%; margin: 13px 0; fill: var(--muted); font-size: 13px; }
+#interval { font-size: 1.35rem; }
+#limits { margin-top: 6px; }
+#math { font-size: 1.1rem; margin-bottom: 8px; }
+@media (max-width: 900px) {
+  .controls { gap: 16px; font-size: .875rem; }
+}
+@media (max-width: 520px) {
+  .controls { grid-template-columns: 1fr; gap: 10px; font-size: 1rem; }
+  #map { font-size: 17px; }
+}

@@ -4,6 +4,19 @@ Each file runs on its own. The prices are made up so you can change a number and
 
 From the repository root, run `npm ci` and `npm run build` once with Node 22.18+ or Node 24. Then try `node examples/walk-or-bus.ts`, or use `npm run examples` to run everything. Some scripts deliberately fail if you change the inputs without updating the expected answer.
 
+## Hardware and networking
+
+| Example | Something to try |
+| --- | --- |
+| [CPU or GPU for thumbnails?](gpu-batch.ts) | For a batch of 32, put 3 ms of work ahead of the GPU. Look at the next batch size worth sending to it. |
+| [When can the sensor sleep?](sensor-sleep.ts) | The switch needs a response within 200 µs. Remove modes that wake too slowly, then compare energy for each gap between readings. |
+| [Should the scanner send the photo?](edge-inference.ts) | Run `npm run play` and open [the map](http://127.0.0.1:8080/examples/playground/edge.html). Click “Jump to the switch” to see the smallest joint delay that makes the device win. |
+| [Where should the updater fetch a release?](download-mirror.ts) | Look at 5 MB before and after congestion. The nearer mirror gets the first byte to you sooner in both cases. |
+| [Is gzip worth it?](compression.mjs) | Pass a local file to `node examples/compression.mjs`. Compare a text file with a ZIP. The script measures local codec time. It never uploads either file. |
+| [Should the radio pack this batch?](packet-batching.ts) | Compare 8 readings with 9, then try 13. The radio sends fixed-duration frames, so fewer bytes can still cost more time. |
+
+[See the assumptions and the recorded gzip runs](../docs/systems.md). The other hardware and network examples use illustrative data and run without special equipment.
+
 ## Start with your commute
 
 | Example | Something to try |

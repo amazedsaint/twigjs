@@ -27,6 +27,7 @@ button:hover { background-color: #e3ebe2; }
 h1 { font-family: Georgia, serif; font-size: clamp(2.6rem, 5.5vw, 4.6rem); font-weight: 400; letter-spacing: -.055em; line-height: 1.08; margin: 38px 0 14px; }
 h2 { font-size: 1.45rem; font-weight: 630; letter-spacing: -.03em; margin: 38px 0 16px; }
 p { margin: 0; }
+main a { display: inline-block; color: var(--green); margin-top: 24px; }
 .lead { font-size: 1.1rem; max-width: 690px; color: var(--muted); margin-bottom: 30px; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(320px, 1fr); border-radius: 18px; overflow: hidden; box-shadow: 0 5px 30px #16372708; }
 .plot { background: white; border: 1px solid var(--border); border-right: 0; border-radius: 18px 0 0 18px; }
