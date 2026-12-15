@@ -21,15 +21,16 @@ First decide what matters. A put can reduce the loss in a bad month and still re
 | Where does a spread's worst regret occur at expiration? | [Calls and puts at one expiry](expiry.md) | [expiration.ts](../examples/expiration.ts) |
 | How many lots should move under account limits? | [Smallest worst loss after fees](portfolio.md) | [allocation.ts](../examples/allocation.ts) |
 | When does a fee change a sequence of trades? | [Backtest with carried holdings](rebalance.md) | [rebalance.mjs](../examples/rebalance.mjs) |
+| What if some trades become unavailable? | [Protect every smaller menu](menus.md) | [treasury-menus.mjs](../examples/treasury-menus.mjs) |
 | Which stress days are essential to my report? | [Audit the scenario set](support.md) | [treasury-support.mjs](../examples/treasury-support.mjs) |
 
-Run `npm run cases -- quant` for all eleven examples. The [API](api.md#quant) uses integer inputs. Keep units consistent within one calculation. Our put uses cents **per share**. The butterfly uses cents **for the whole trade** and charges commission per contract.
+Run `npm run cases -- quant` for all twelve examples. The [API](api.md#quant) uses integer inputs. Keep units consistent within one calculation. Our put uses cents **per share**. The butterfly uses cents **for the whole trade** and charges commission per contract.
 
 ## What the Treasury replay taught us
 
 Start with [249 published yield observations](../examples/data/treasury.md) from 2025. Subtract consecutive readings to get 248 paired changes. We used fixed dollar sensitivities to turn each move into a hypothetical loss for each hedge. Negative losses are gains.
 
-**For a risk report**, April 7, April 9 and August 1 preserve every hedge's worst regret at all 1,501 fees. Drop any of those dates and at least one figure is wrong. [See which figure changes](support.md). The proof depends on the nine positions. Change the menu and run the audit again.
+**For a risk report**, April 7, April 9 and August 1 preserve every hedge's worst regret at all 1,501 fees. Drop any of those dates and at least one figure is wrong. [See which figure changes](support.md). The proof depends on the nine positions. If any position can become unavailable, [six dates cover all 511 possible menus](menus.md).
 
 **For trading**, keep the dates in order. A 60-move lookback produced 19 paths across the same fee range. At $25 per lot the rolling rule gained $840 after closing. Holding half cover gained $1,880 and had a smaller worst day. On a shortened replay, delaying the data by one observation changed a gain into a loss. [Inspect the trades and fees](rebalance.md).
 

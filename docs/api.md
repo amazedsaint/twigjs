@@ -186,6 +186,7 @@ Fees are signed 32-bit integers. Require `rows² × outcomes ≤ 2,000,000` and 
 | [`compileExpiry(book, spots, fees)`](expiry.md) | Stock and vanilla option positions on one underlying at one expiration. Price the endpoints and interior strikes. Read `spots()`, `intervals()`, `explain(fee)` or `worstLoss(row, fee)`. Check `verifyExpiry(book, spots, fees, plan.certificate())`. |
 | [`compilePortfolio(assets, fees, options?)`](portfolio.md) | Integer lots with bounds and optional `maxTurnover`. Read `allocation(fee)`, `explain(fee)`, `intervals()` or `stats()`. An infeasible allocation returns `null`. Exceeding the search limit throws. |
 | [`compileRebalance(rows, lookback, fees, lag?)`](rebalance.md) | Dated pre-fee losses and target holdings. `intervals()` partitions the fees by entire trading path. `explain(fee)` gives the ledger including the final close. |
+| [`auditMenuSupport(rows, fees)`](menus.md) | Preserve every regret after any deletion of actions. One slope per row. `lowerBound` counts disjoint sets of required maxima, with a minimum of one. Verify against the full input with `verifyMenuSupport(rows, fees, report)`. |
 | [`auditRegretSupport(rows, fees)`](support.md) | Select a subset preserving every row’s worst regret. `minimum` requires a necessity witness per retained scenario. Check `verifyRegretSupport(rows, fees, audit)` against the full input. |
 
 Pass inclusive integer pairs for `spots` and `fees`. Use nonnegative fees for trading, portfolio and expiry plans. Each linked guide lists its units and limits.

@@ -52,6 +52,8 @@ The audit selects unique maxima first, then fills uncovered ties in row order. I
 
 This costs two compilations plus the checks. Use it to explain a result after discovery. Alongside the [normal limits](api.md#one-fee-several-scenarios), each audit stage caps rows × scenarios × work items at 2,000,000. Items are probe fees, proof spans or necessity checks, depending on the stage.
 
+If the desk can remove positions, [keep six dates instead](menus.md). The original three give the wrong winner for 99 of the 511 possible menus.
+
 The guarantee covers this loss table and fee range. Changes to a portfolio or a loss cap require a fresh analysis. Never use the retained days alone to estimate event frequencies or average tail losses.
 
 [All guides](README.md) · [Treasury data](../examples/data/treasury.md)

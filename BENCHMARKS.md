@@ -12,16 +12,17 @@ Start with parsed data. Each trial includes constructing the plan and writing al
 
 | Work per trial | Comparison | TwigJS |
 | --- | ---: | ---: |
-| All 13,509 hedge regrets | 0.380 ms, pair maxima | 0.613 ms, verified proof |
-| Same, plus a [minimal set of dates](docs/support.md) | | 3.147 ms including selection and verification |
-| [Net result at all 1,501 fees](docs/rebalance.md) | 24.01 ms, daily loop | 5.57 ms, 19 trading paths |
-| [Butterfly](docs/expiry.md), 201 choices | 0.894 ms, price grid | 0.042 ms, verified strikes |
+| All 13,509 hedge regrets | 0.825 ms, pair maxima | 1.377 ms, verified proof |
+| Same, plus a [minimal set of dates](docs/support.md) | | 6.102 ms including selection and verification |
+| Same grid with a [proof for every smaller menu](docs/menus.md) | | 2.692 ms including the six-date audit and repricing |
+| [Net result at all 1,501 fees](docs/rebalance.md) | 37.92 ms, daily loop | 9.04 ms, 19 trading paths |
+| [Butterfly](docs/expiry.md), 201 choices | 1.425 ms, price grid | 0.068 ms, verified strikes |
 | [18 feasible allocations](docs/portfolio.md#try-248-historical-moves), 501 fees | 0.211 ms, exhaustive | 0.290 ms, branch and bound |
 | 118,755 synthetic allocations, 51 fees | 6.52 ms, exhaustive | 1.94 ms, branch and bound |
 
-The dates explain a decision. Finding them costs more than computing the regrets directly. Both direct Treasury loops take pairwise maxima before applying fees. The trading loop shares those maxima across all fees each day, tracks holdings separately for each fee and stops checking a candidate once it cannot win. Both methods pay the final exit.
+The dates explain a decision. Finding them costs more than computing the regrets directly. The fixed-menu audit supports different fee slopes in different scenarios. The all-menu audit uses the cheaper pairwise check available when each action has a single slope. It checks all pairs, then prices the original menu on six dates. Both direct Treasury loops take pairwise maxima before applying fees. The trading loop shares those maxima across all fees each day, tracks holdings separately for each fee and stops checking a candidate once it cannot win. Both methods pay the final exit.
 
-For this exact butterfly a handwritten formula wins at **0.0016 ms**. It already knows the maximum payout and the endpoints. Use it if that's your entire book.
+For this exact butterfly a handwritten formula wins at **0.0020 ms**. It already knows the maximum payout and the endpoints. Use it if that's your entire book.
 
 The allocation baseline reuses running scenario sums and keeps only the best portfolio for each turnover. Both implementations return copies of the lot counts. TwigJS scored 701 complete allocations in the mixed synthetic case. Order matters. On a separate synthetic menu, reversing the assets changed that count from 1,136 to 21. No commercial solver comparison was run.
 

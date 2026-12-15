@@ -1,7 +1,7 @@
 // Run from the checkout after npm run build. All methods start with the
 // same parsed moves and hedge menu. Include every build and output write.
 import assert from 'node:assert/strict'
-import { compileRegret, verifyRegret, auditRegretSupport, hedgeRows,
+import { compileRegret, verifyRegret, auditRegretSupport, auditMenuSupport, hedgeRows,
   compileExpiry, verifyExpiry, compileRebalance } from '@twigjs/decision/quant'
 import { fees, hedges, moves } from '../examples/data/rates-book.mjs'
 
@@ -26,7 +26,7 @@ function compare(methods) {
 
 const n = hedges.length
 const count = fees[1] + 1 // fees start at zero in this fixture
-const price = () => hedges.map(({ exposure: [x,y] }) => moves.map(([a,b]) => a*x + b*y))
+const price = (data = moves) => hedges.map(({ exposure: [x,y] }) => data.map(([a,b]) => a*x + b*y))
 
 // Strong fixed-slope baseline. A pair only needs one maximum before fees.
 function pairGaps(cost, start, end) {
@@ -43,8 +43,8 @@ function pairGaps(cost, start, end) {
   }
   return gaps
 }
-function allRegrets() {
-  const gaps = pairGaps(price(), 0, moves.length)
+function allRegrets(data = moves) {
+  const gaps = pairGaps(price(data), 0, data.length)
   const result = new Int32Array(n * count)
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const slope = hedges[i].turnover - hedges[j].turnover
@@ -70,6 +70,13 @@ function viaProof(audit) {
     }
   }
   return result
+}
+
+// Pay for all six dates and their minimality proof before narrowing the
+// data. The same proof covers all subsets. Measure just one output grid.
+function viaMenuAudit() {
+  const report = auditMenuSupport(hedgeRows(hedges, moves), fees)
+  return allRegrets(report.scenarios.map(s => moves[s]))
 }
 
 // A charge applies each time a lot changes hands. Include the final close.
@@ -137,7 +144,7 @@ function viaStrikes() {
 }
 
 console.log(JSON.stringify({ node: process.version, arch: process.arch, warmup, trials,
-  regrets: compare({ pairs: allRegrets, verified: () => viaProof(false), audited: () => viaProof(true) }),
+  regrets: compare({ pairs: allRegrets, verified: () => viaProof(false), audited: () => viaProof(true), menu: viaMenuAudit }),
   netLoss: compare({ daily, paths }),
   butterfly: compare({ formula: () => spread(false), grid: () => spread(true), verified: viaStrikes })
 }, null, 2))

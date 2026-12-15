@@ -81,6 +81,7 @@ Open the [put calculator](http://127.0.0.1:8080/examples/playground/protect.html
 | When should I leave the portfolio alone? | [Ten equal lots](docs/portfolio.md). At $30 per move the trade shrinks. At $37 it disappears. |
 | What if I pay only when my position changes? | [A Treasury replay](docs/rebalance.md). At $25 per lot the daily rule lost to holding half cover. |
 | Can I explain the hedge without printing a year of data? | [Three dates](docs/support.md) preserve the worst regret of all nine hedges at every fee we tested. Each date is necessary. |
+| What if the desk can’t trade one of those hedges? | Reusing the same dates fails on 99 of 511 possible menus. [Six dates cover them all](docs/menus.md). |
 | Can I use a model's confidence as a cutoff? | [Jev and TwigJS](docs/jev.md). Two forecasts with identical confidence call for different actions. |
 
 The [finance guide](docs/finance.md) walks through the assumptions. The Treasury yields are historical. All trades and option quotes are hypothetical.

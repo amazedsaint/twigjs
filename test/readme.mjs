@@ -4,6 +4,10 @@ import { dirname, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { runGuide } from './support/run-guide.mjs'
 
+test('the menu guide guards against losing an action', () => {
+  assert.deepEqual(runGuide('docs/menus.md'), [[0], [[0, 1], 2], true])
+})
+
 test('the processor guide reproduces the CPU and GPU boundaries', () => {
   assert.deepEqual(runGuide('docs/processors.md'), [
     [{ winner: 0, lo: 1, hi: 16 }, { winner: 1, lo: 17, hi: 128 }],

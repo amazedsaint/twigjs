@@ -7,7 +7,7 @@ node examples/walk-or-bus.ts
 npm run cases -- robotics
 ```
 
-`npm run cases` runs the 30 programs grouped by topic below. `npm run examples` runs all 53. If you change the inputs, update the expected answers in the scripts too.
+`npm run cases` runs the 31 programs grouped by topic below. `npm run examples` runs all 54. If you change the inputs, update the expected answers in the scripts too.
 
 ## Start small
 
@@ -35,6 +35,7 @@ npm run cases -- robotics
 | [allocation.ts](allocation.ts) | When is it cheaper to keep the current allocation? |
 | [rebalance.mjs](rebalance.mjs) | Pay each time you change the holdings, then close the position. |
 | [treasury-support.mjs](treasury-support.mjs) | Which dates must a risk report include? |
+| [treasury-menus.mjs](treasury-menus.mjs) | Can I reuse the same stress dates after the desk rules out a trade? |
 | [fx-invoice.ts](fx-invoice.ts) | Why does the choice change at a $667 fee or $201 of independent error? |
 | [hedge-fees.ts](hedge-fees.ts) | Why reduce at $2 and hold again at $4? |
 | [treasury-hedge.mjs](treasury-hedge.mjs) | Do nine extreme days give the same answer as all 248 moves? |

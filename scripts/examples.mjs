@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs'
 
 const cases = new Map([
   ['quant', ['fx-invoice.ts', 'hedge-fees.ts', 'treasury-hedge.mjs', 'risk-cap.mjs', 'rolling-hedge.mjs', 'option-stress.ts',
-    'protective-put.ts', 'expiration.ts', 'allocation.ts', 'rebalance.mjs', 'treasury-support.mjs']],
+    'protective-put.ts', 'expiration.ts', 'allocation.ts', 'rebalance.mjs', 'treasury-support.mjs', 'treasury-menus.mjs']],
   ['robotics', ['robot-shuttle.mjs', 'robot-overshoot.mjs', 'robot-regret.mjs', 'robot-picking.ts', 'robot-inspection.ts', 'shuttle-mixture.mjs']],
   ['hardware', ['imu-fifo.ts', 'can-telemetry.ts', 'gb10-depth.mjs', 'firmware-header.mjs']],
   ['biology', ['penguin-review.mjs', 'bird-survey.ts']],
