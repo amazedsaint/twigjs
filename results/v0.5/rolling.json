@@ -1,0 +1,46 @@
+{
+  "fee": 25,
+  "lookback": 60,
+  "breaches": 4,
+  "hindsight": {
+    "hedge": "0 short-end + 2 long-end lots",
+    "worstRegret": 1730
+  },
+  "out": {
+    "open": {
+      "days": 188,
+      "worstRegret": 2460,
+      "worstLoss": 2560,
+      "totalLoss": -3960,
+      "feesPaid": 0
+    },
+    "half": {
+      "days": 188,
+      "worstRegret": 1890,
+      "worstLoss": 1330,
+      "totalLoss": 7420,
+      "feesPaid": 9400
+    },
+    "neutral": {
+      "days": 188,
+      "worstRegret": 3780,
+      "worstLoss": 100,
+      "totalLoss": 18800,
+      "feesPaid": 18800
+    },
+    "tail": {
+      "days": 188,
+      "worstRegret": 3780,
+      "worstLoss": 100,
+      "totalLoss": 18800,
+      "feesPaid": 18800
+    },
+    "robust": {
+      "days": 188,
+      "worstRegret": 2005,
+      "worstLoss": 2105,
+      "totalLoss": 5935,
+      "feesPaid": 7775
+    }
+  }
+}

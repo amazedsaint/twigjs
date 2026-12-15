@@ -1,4 +1,4 @@
-import { compileScore } from '../dist/index.js'
+import { compileScore, compileRegret } from '../dist/index.js'
 
 // A4 flyers and A3 posters for a school fundraiser. All prices are in cents.
 const a4 = [
@@ -31,3 +31,17 @@ console.log('After the change they go to', nextA4[jobs.winner(0)].shop)
 jobs.setRate(81)
 if (jobs.winner(0) !== 1 || jobs.winner(1) !== 0) throw Error('Unexpected shop')
 console.log('At 81 copies', { A4: nextA4[jobs.winner(0)].shop, A3: a3[jobs.winner(1)].shop })
+
+// Suppose the organizer has to book before the press confirms the setup fee.
+// Compare both possible invoices with the cheapest shop in that scenario.
+const reserve = compileRegret(a4.map((shop, i) => ({
+  name: shop.shop, losses: [shop.setup, nextA4[i].setup], slope: shop.perCopy
+})), [1, 500])
+
+for (let n = 1; n <= 500; n++) {
+  const local = 18 * n
+  const overpayLocal = Math.max(0, local - (600 + 6*n))
+  const overpayPress = Math.max(0, 960 + 6*n - local)
+  if (reserve.winner(n) !== Number(overpayPress < overpayLocal)) throw Error('Wrong reservation')
+}
+console.log('With the fee unresolved, switch to the press at', reserve.explain(60).hi + 1, 'copies.')

@@ -2,6 +2,8 @@
 
 TwigJS takes a TypeScript function that compares options. It tells you which one wins now and **how far the input can change before a different option wins**.
 
+If several outcomes are possible, [TwigJS Quant](docs/quant.md) can tell you what you'd give up by choosing now. We used it to compare nine hedges across a year of Treasury data. [See the results](#what-would-you-pay-for-a-hedge) or start with a much smaller example.
+
 Say you're printing flyers for the school fair. The local shop charges 18¢ a copy. The press charges $6 to set up the job and 6¢ a copy.
 
 | Flyers | Local | Press | Where to print |
@@ -62,6 +64,22 @@ If you only need today's quote, a loop over the shops is simpler and often faste
 
 Want a smaller example? Try `node examples/walk-or-bus.ts`. For a choice that changes twice, see [how adding a $4 jar of coffee can lower a grocery bill](docs/README.md#what-happens-when-theres-a-jump-in-the-price).
 
+## What would you pay for a hedge?
+
+You're paying a supplier €100,000 next month. A three-cent rise in the euro adds $3,000 to the bill. A two-cent fall saves $2,000. You can lock half the invoice now, but the bank charges a fee.
+
+In [this example](examples/fx-invoice.ts), locking half keeps you closest to the best deal you could have made in hindsight. At $667 per €50,000 block, leaving the invoice open wins instead. That answer depends on both exchange-rate scenarios. It changes if your priority is to put a hard limit on the bill.
+
+Run `npm run cases -- quant` for all six examples. They use `@twigjs/decision/quant` from this checkout.
+
+### Try it on a year of Treasury rates
+
+Start `npm run play` and open [the hedge calculator](http://127.0.0.1:8080/examples/playground/quant.html). Move the fee from $40 to $41. The preferred hedge changes maturity. The chart shows which day made the decision close.
+
+We checked all 1,501 fees against [248 actual moves in the Treasury curve](examples/data/treasury.md). Only nine points were needed to compute the choices for the linear model. The [option example](examples/option-stress.ts) shows why that shortcut fails with a different payoff.
+
+There's a catch. A proof about last year's moves won't tell you what happens tomorrow. When we used only the preceding 60 moves, a fixed half hedge beat the rolling rule on worst regret. [Read the replay and the dollar amounts](docs/quant.md#what-held-up-the-next-day).
+
 ## A warehouse shuttle
 
 A warehouse shuttle has to stop at the right shelf. Too little damping and the carriage sails past its target. Too much and it takes a long time to get there. Which setting gets the day's work done fastest?
@@ -71,6 +89,8 @@ We timed how long the carriage took to settle with a light load and a heavy one 
 In our 240 Hz Isaac Lab run, gain 70 was fastest with 46 heavy jobs. Gain 100 won at 49. **At 47 and 48, gain 90 beat both.** Testing every fifth job count would miss it. There's a reason to pass on 90, though. On the long move the heavy carriage overshot the target by almost 35 mm.
 
 Run `npm run play` and open [the shuttle](http://127.0.0.1:8080/examples/playground/shuttle.html). Change 47 to 49. The simulation data ships with the repo, so you can do this without a GPU. The [worked example](docs/shuttle.md) starts with a plain TypeScript loop. The [second pass](docs/robotics.md#overshoot) adds a 10 mm limit.
+
+We also asked what to do when the simulations disagree. With that 10 mm limit, [the same calculation we used for hedges](examples/robot-regret.mjs) switches the damping gain at 44 heavy jobs. [See what happens when we leave out each run](docs/robotics.md#choosing-a-setting-when-the-runs-disagree).
 
 ## Try it with hardware data
 

@@ -5,6 +5,10 @@ import { spawnSync } from 'node:child_process'
 // Each example checks its full input space before printing. Keep a few user-
 // facing results pinned here so a changed fixture prompts a documentation review.
 const cases = {
+  quant: ['Checked all 1,501 invoice fees.', 'Fee 2 through 3 → Reduce', 'Fee 4 through 15 → Hold',
+    '248 observed moves, 9 hull vertices.', 'Worst gap at $25 per lot: 1730 dollars on 2025-08-01',
+    '251 1500 No eligible hedge', 'Next-day regret exceeded the training maximum on 4 days.',
+    'Wing prices alone select cash.'],
   hardware: ['16-byte packets at 840 µs: 4 frames', '20-byte packets at 840 µs: 3 frames',
     '10 readings: packed 7+3 in 474 µs', '11 readings miss the deadline',
     '1024x768 changed from x925 to mapped', 'p50 10/11 resolutions kept the same winner',
@@ -13,6 +17,7 @@ const cases = {
   biology: ['Checked 14399 points', '6 hours, weight 3–12: Reeds + Fen', '5 hours, weight 1–3: Lake + Hill'],
   robotics: ['Both engines agree on 403 of 404 choices.', '367 PhysX choices hold',
     'Its peak sampled overshoot is 34.607 mm.', '10 mm limit: 0–40 heavy sets → 110, 41–100 heavy sets → 120',
+    '0–43 → 110, 44–100 → 120', '404 workloads checked. 12 had no gain that won in every run.',
     'East 51 s', 'West 50 s', 'Extra travel for the shift: 92 m'],
   simulations: ['11–40 seeks: Save every 60 frames.', '41–240 seeks: Save every 30 frames.',
     'Cart due at 27 s. Labels run out at 26 s.'],

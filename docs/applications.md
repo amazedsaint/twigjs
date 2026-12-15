@@ -1,6 +1,6 @@
 # Notes on the examples
 
-These are the calculations behind `npm run cases`. The [example index](../examples/README.md) lists the individual commands. We used physics simulations for the shuttle, field records for the penguins and a DGX Spark for the depth frames. The other examples use illustrative inputs so you can check the arithmetic by hand.
+These are the calculations behind `npm run cases`. The [example index](../examples/README.md) lists the individual commands. We used physics simulations for the shuttle, field records for the penguins and a DGX Spark for the depth frames. The [quant examples](quant.md) use historical Treasury yields with made-up positions. The remaining inputs are illustrative.
 
 ## Hardware
 
@@ -8,7 +8,7 @@ Run `npm run cases -- hardware` to replay the [CPU and GPU timings](gb10.md) and
 
 ## Robotics
 
-For the two shuttle programs, see [why the simulators disagreed](robotics.md) and [what happens with a 10 mm overshoot limit](robotics.md#overshoot).
+For the shuttle programs, see [how to pick a setting across runs](robotics.md#choosing-a-setting-when-the-runs-disagree), [why the simulators disagreed](robotics.md) and [what happens with a 10 mm overshoot limit](robotics.md#overshoot).
 
 ### The lift or the west aisle?
 

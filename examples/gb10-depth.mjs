@@ -2,6 +2,7 @@
 // Only after making that choice do we look at the second set of frames.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { compileRegret, verifyRegret } from '@twigjs/decision'
 import { compileGb10Depth } from '@twigjs/decision/hardware'
 
 const paths = ['a725', 'x925', 'mapped', 'copy']
@@ -59,4 +60,19 @@ for (const p of [50, 90]) {
   }
   console.log('p' + p, matches + '/' + calibration.size, 'resolutions kept the same winner')
   console.log('Fastest on', fastestFrames + '/' + frames, 'individual frames. Always X925:', x925Frames)
+}
+
+// Retrospective question, separate from the holdout above. How long would
+// you queue at 1080p if either run's median timings could recur?
+const rows = paths.map(name => ({
+  name, slope: Number(name === 'mapped' || name === 'copy'),
+  losses: [calibration, heldOut].map(run => {
+    const ns = run.get('1920x1080').map(s => s[name]).sort((a, b) => a - b)
+    return ns[Math.ceil(ns.length / 2) - 1]
+  })
+}))
+const route = compileRegret(rows, [0, 100000])
+assert.ok(verifyRegret(rows, [0, 100000], route.certificate()))
+for (const { lo, hi, winner } of route.intervals()) {
+  console.log('1080p across both profiles:', lo, 'through', hi, 'ns queued →', paths[winner])
 }

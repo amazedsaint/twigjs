@@ -58,6 +58,12 @@ The print shop now charges 1,320 cents for 60 flyers. It first saves money at 81
 
 Passing the old array back to `replace` does nothing. Mutating a row in place can leave a stale winner in the cache. Allocate a fresh array and a new object for each changed row. The [print shop example](../examples/print-shops.ts) checks the same edit with `strategy: 'events'`.
 
+## Booking before the price is confirmed
+
+What if the press won't confirm the setup fee until tomorrow? At 60 copies the local shop might cost $1.20 more than the press. The press might cost $2.40 more than the local shop. If we want to limit the amount we could overpay, book locally.
+
+The last part of [print-shops.ts](../examples/print-shops.ts) checks all 500 quantities. At 65 flyers either booking can cost an extra $1.80. At 66 the press has the smaller worst overpayment. This is [the same question](quant.md) as choosing a currency hedge before knowing the exchange rate.
+
 ## Watch the planner change modes
 
 Run `node examples/activity.ts`. The [script](../examples/activity.ts) quotes all 80 products while the customer drags the slider, then shows just one product from quantity 13 on. Notice how long the shared index sticks around.

@@ -49,4 +49,10 @@ jobs:
             grep -Fq 'id="winner">90<' "$RUNNER_TEMP/shuttle.html"
             grep -Fq 'id="total">210.371 s<' "$RUNNER_TEMP/shuttle.html"
             grep -Fq 'id="interval">47–48 heavy sets<' "$RUNNER_TEMP/shuttle.html"
+            timeout 45s google-chrome --headless --disable-gpu --disable-background-networking \
+              --user-data-dir="$(mktemp -d)" --window-size="$width,940" \
+              --virtual-time-budget=3500 --dump-dom http://127.0.0.1:8080/examples/playground/quant.html > "$RUNNER_TEMP/quant.html"
+            grep -Fq 'id="winner">2 ten-year lots<' "$RUNNER_TEMP/quant.html"
+            grep -Fq 'id="regret">$1,730<' "$RUNNER_TEMP/quant.html"
+            grep -Fq 'id="day">Aug 1, 2025<' "$RUNNER_TEMP/quant.html"
           done

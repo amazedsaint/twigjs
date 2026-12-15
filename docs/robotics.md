@@ -116,3 +116,21 @@ The rate selector in the demo changes how often the controller wakes up. It also
 Fifteen of the 29 changes in the last row happened on workloads that passed the one-tick check. The check assumed a one-tick error. Here we saw differences of up to 48 ticks. Even the two finer runs still disagree on nine choices.
 
 We keep all four CSVs in the repo. TwigJS matches the direct sum in all 1,616 cases. If I were choosing a gain for hardware, the nine remaining disagreements are where I'd start measuring.
+
+## Choosing a setting when the runs disagree
+
+At 240 Hz with the original distances and a 10 mm overshoot limit, the first two simulators would change from 110 to 120 at 41 heavy sets. With two physics steps per update, PhysX changes at 47. With four it changes at 48.
+
+We tried a question from [the hedging example](quant.md). If I choose a gain now, how much longer could I wait for the shuttle to settle than someone who knew which run we'd get?
+
+[The script](../examples/robot-regret.mjs) subtracts the best eligible time in each run and takes the largest of those gaps. At 43 heavy sets, picking 110 could cost 378 extra ticks. Picking 120 could cost 582. At 44 the comparison flips to 524 versus 456. So we switch at **44**.
+
+| Policy | Worst extra settling time over all 101 mixes and four runs |
+| --- | ---: |
+| Keep gain 120, the best single fixed gain | 25.42 s |
+| Switch at 41, following the original PhysX run | 3.475 s |
+| Switch at 44 | 1.90 s |
+
+The last number is 456 ticks at 240 Hz. It measures the worst gap across those simulated shifts. It isn't time saved on every shift.
+
+We removed each run in turn and recomputed the rule from the others. The cutoff stayed at 44. Run `node examples/robot-regret.mjs` to see the four held-out results. All runs share the same idealized mechanics.

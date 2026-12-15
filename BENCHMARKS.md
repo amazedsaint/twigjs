@@ -1,5 +1,39 @@
 # TwigJS benchmarks
 
+## Hedging a rate move
+
+In the [Treasury example](docs/quant.md) we price nine positions against 248 observed yield changes. We want a decision at every whole-dollar fee from $0 through $1,500. How much work can we skip by keeping only the corners of the cloud?
+
+| Calculation | Median per session |
+| --- | ---: |
+| Price all 248 moves, compile the policy and read 1,501 answers | 331.92 µs |
+| Find the hull, use nine moves and read the same answers | 143.26 µs |
+| Same hull method plus full certificate verification | 913.08 µs |
+
+The [benchmark](bench/treasury.mjs) starts with integer shocks already loaded from CSV. Each session prices the positions from scratch, including the integer arithmetic used by `hedgeRows`. The last variant builds a nine-span proof and independently reprices every position against all 248 moves to check it. That extra assurance cost more than the time saved by pruning. We check the output of each batch against a direct scan outside the timer.
+
+[Raw Treasury timings](results/v0.5/treasury.json) · `node bench/treasury.mjs`. Node 24.24.0 on Linux x64 with types stripped during build. Six warmups, 15 rotating trials with 12 sessions per trial. The full method uses the same SDK. Here's how a handwritten implementation did on a separate benchmark.
+
+## Repricing a changing hedge menu
+
+A synthetic session starts with four or twelve possible trades. We change one row at a time on three occasions. Each of the four versions gets the same number of queries. All numbers below are median **microseconds for the entire session**, including the first build and all repairs.
+
+| Actions × scenarios | Possible fees | Reads per version | Direct scan | Pairwise | Handwritten sweep | Table | TwigJS single | TwigJS batch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 × 16 | 101 | 16 | 5.50 | 1.80 | 2.22 | 8.00 | 10.32 | 10.91 |
+| 4 × 16 | 101 | 4,096 | 1,392.78 | 440.04 | 116.72 | 18.03 | 265.44 | 147.16 |
+| 12 × 128 | 101 | 16 | 99.22 | 15.20 | 37.08 | 50.49 | 70.77 | 71.14 |
+| 12 × 128 | 101 | 4,096 | 24,774.91 | 2,012.70 | 178.20 | 61.94 | 396.57 | 319.36 |
+| 12 × 128 | 1,000,001 | 4,096 | 24,775.55 | 2,020.39 | 181.67 | unmeasured | 418.11 | 332.04 |
+
+The direct method scans every scenario for its best cost before checking regret. The pairwise method stores the worst differences between pairs of actions and updates only those touched by an edit. The table uses those differences to precompute every answer. We skipped the million-entry table in the last row. The handwritten sweep jumps directly to the next change in the active rival or the winning action.
+
+All these books have a constant fee slope per action. The handwritten methods know that and use 32-bit integer arithmetic where the generated costs fit. The SDK checks the inputs and retains the witnesses needed for explanations. It also handles slopes that differ across scenarios. We timed only decisions here, leaving certificate creation out of all methods.
+
+For long sessions on a small fee grid, use the table if speed is the only concern. For the wide grid TwigJS beat the scan and the pairwise implementation, but the handwritten sweep took about half the time of the batch API. None of these comparisons show a speed advantage over the fastest specialist.
+
+[Raw Arm timings](results/v0.5/regret-arm64.json) · [Source](bench/regret.mjs) · `npm run bench:regret`. Node 22.23.4 on a DGX Spark, Linux arm64. We used four warmups and 12 timed trials with method order rotated. The input trace is seeded. We excluded imports and data generation. Every timed method wrote its choices to a buffer that we compared with direct pricing after timing.
+
 ## Depth frames on the GB10
 
 For this [depth filter](docs/gb10.md), I'd run the whole batch on a Cortex-X925. Our fastest median at 1080p came from the GPU. The occasional slow frame almost wiped out the savings.

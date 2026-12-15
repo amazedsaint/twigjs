@@ -266,3 +266,6 @@ export type {VectorDecision, VectorExplanation, VectorStability} from './vector.
 
 export { compileDiscrete } from './discrete.js';
 export type { DiscreteInterval, DiscreteDecision } from './discrete.js';
+
+export { compileRegret, verifyRegret } from './regret.js'
+export type { RegretDecision, RegretRow, RegretProof, RegretWitness } from './regret.js'

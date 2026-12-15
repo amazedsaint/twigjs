@@ -15,7 +15,7 @@ for (const dir of ['examples/playground', 'dist']) {
   }
 }
 // Allow only the public fixtures needed by the playgrounds.
-for (const file of ['penguins.csv', 'shuttle.csv', 'mujoco.csv']) {
+for (const file of ['treasury-2025.csv', 'penguins.csv', 'shuttle.csv', 'mujoco.csv']) {
   const path = '/examples/data/' + file
   assets.set(path, {
     type: 'text/csv; charset=utf-8',

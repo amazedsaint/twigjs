@@ -64,6 +64,8 @@ The delivery fee disappears in one jump. Here we asked `compileDiscrete` to try 
 
 | What you're trying to do | Start here |
 | --- | --- |
+| Compare hedges at different fees | [A euro invoice](quant.md) or [a year of Treasury moves](quant.md#nine-hedges-and-a-year-of-rates) |
+| Inspect the mathematics | [How to verify an entire schedule](quant-math.md) |
 | Pick a robot setting from simulation results | [The shuttle loop](shuttle.md), then [the overshoot limit](robotics.md#overshoot) |
 | Fit a sensor read into a control cycle | [Wrist IMU](imu.md) and [C firmware](firmware.md) |
 | Fit a batch into a fixed-size packet | [Radio slots](discrete.md) or [CAN FD](can.md) |

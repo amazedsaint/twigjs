@@ -167,6 +167,41 @@ Use `compileDiscrete(score, rows, [lo, hi])` when a [rounded cost](discrete.md) 
 
 The domain endpoints must fit in signed 32-bit integers. The range can contain 1 to 1,000,000 inputs, and each build can make up to 2,000,000 score calls. Copies taken before a replacement keep their old contents.
 
+## Quant
+
+Import from `@twigjs/decision/quant`. The root package also exports `compileRegret` and `verifyRegret` so a [robotics application](../examples/robot-regret.mjs) can use the same calculation. [Start with a supplier invoice](quant.md) or see [the derivation](quant-math.md).
+
+### One fee, several scenarios
+
+`compileRegret(rows, [lo, hi])` takes a nonempty list. Each row has a string `name` and a `losses` array in the same scenario order. Its `slope` can be one number for the entire row or an array with one number per scenario. In a given scenario the cost is the supplied loss plus the slope times the input. Negative losses are gains.
+
+The winning row minimizes the largest gap to the cheapest row within each scenario. All rows face the same fee input, including the hindsight comparison. On a tie, the earlier row wins.
+
+| Method | Result |
+| --- | --- |
+| `winner(x)` | Zero-based row index at this input. Throws outside the integer domain. |
+| `winners(inputs, out?)` | Batched reads using `Int32Array`. Supply enough output space. An invalid input can leave earlier output slots written. |
+| `intervals()` | Snapshot of all inclusive runs of the same winning index. |
+| `explain(x)` | The containing run plus `regret`, an attaining `scenario` and the earliest best row in that scenario (`oracle`). Both indices start at zero. |
+| `certificate()` | A schedule split into spans with one worst-gap witness per row. May have more spans than `intervals()`. |
+| `replace(rows)` | Snapshot a fresh book and rebuild. Unchanged scalar-slope pairs can reuse the indices of their largest intercept differences. A failed edit leaves the previous plan usable. |
+
+Use `verifyRegret(rows, domain, proof)` to check a full certificate independently. It returns a boolean for a well-formed book. Invalid books throw. The verifier checks the supplied data and tie order. Row names are labels only.
+
+Use signed 32-bit integer domain endpoints and integer coefficients. For each loss `a` and its slope `b`, the sum `abs(a) + max(1, abs(lo), abs(hi)) * abs(b)` must fit within `2^49`. Builds and verification allow up to 2,000,000 action pairs times scenario count. Proof generation allows at most 2,000,000 span/row combinations. These limits apply to `compileRegret`, independent of the small table limits above.
+
+### Two linear factors
+
+`compileHedge(book, shocks, fees)` takes a nonempty array of `{ name, exposure: [u, v], turnover, fixed? }` records and integer shocks `[x, y]`. Cost is `fixed + u*x + v*y + turnover*fee`. Fixed cost defaults to zero. Use safe integers, nonnegative turnover and nonnegative integer fees. The ordinary coefficient limit applies after pricing.
+
+Use `winner` and `intervals` as above. `vertices()` returns the original indices retained by `stressHull(shocks)`. `explain` and `certificate` also refer to the original input indices. To verify without pruning, use `verifyRegret(hedgeRows(book, shocks), fees, plan.certificate())`. A full verification can hit the pair-count limit even when the smaller hull fits. Recompile to change the book.
+
+`compileCappedHedge(book, shocks, fees, maxLoss)` checks the largest dollar loss including fees before comparing the survivors. Here loss is signed, so a gain never violates a positive cap. `eligible(fee)` gives original row indices. `winner(fee)` and the winner in `intervals()` can be `null`. This variant limits the product of the cubed menu size and vertex count to 2,000,000. The integer cap must be within ±2^49.
+
+### Quote uncertainty
+
+`checkRegretBox(winner, bounds)` takes an action index and a rectangular array of independent inclusive `[low, high]` bounds, one per action and scenario, **after** including the fee. Endpoints must be integers within ±2^49. The result has `stable` and `counterexample`. On failure, the latter contains one possible `losses` matrix and its actual `winner`. Supply every scenario. Independent errors can make a previously interior observation decisive.
+
 ## Hardware
 
 Import these functions from `@twigjs/decision/hardware`. They perform offline calculations. The caller supplies any measurements.
