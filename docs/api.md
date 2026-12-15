@@ -163,6 +163,20 @@ An infinite radius covers the domain. A null radius means unknown. `JSON.stringi
 
 Import from `@twigjs/decision/quant`. [Pick a finance example](finance.md) by its objective. The root also exports `compileRegret`, `verifyRegret`, `compileExpectedLoss` and `verifyExpectedLoss` for uses such as [robot tuning](../examples/robot-regret.mjs).
 
+### Switching between two alternatives
+
+A positive score favors A. Each integer change is A's reward minus B's. The virtual penalty limits how quickly the score can reverse. [Derivation and limits](history.md) · [Trading protocol](stocks.md)
+
+| Function | What it does |
+| --- | --- |
+| `compileSwitchHistory(deltas, penalties, lookbacks, options?)` | Score every pair at an exclusive end. Use `scores(end, output?)` for a flat `Float64Array` in lookback-major order. `consensus(end, lookback)` checks every penalty between the smallest and largest supplied and every permitted initial score. `stats()` reports work. `freeze()` stops further index construction. |
+| `historyBounds(deltas, penalty)` | Final `low` and `high` scores over all starting scores, plus the prefix `spread`. |
+| [`compileSwitchReceipt(deltas, penalty)`](receipts.md) | Run a block and restore its initial score using an index among possible starts. |
+| `createSwitchLearner({ fast, slow, depth?, fee?, lag? })` | Read `choices()` before each `observe(delta)`. Choices are pairs of fast then slow actions starting at layer zero, 1 for A and 0 for B. `scores()` and `stats()` return snapshots. |
+| `switchCeiling(deltas, left, right, fee)` | Retrospective maximum integer `gain` over all paths restricted to these binary proposals at each date. Returns an attaining `path` and the number of `disagreements`. Starts and ends in B. Never feed its hindsight path into a backtest. |
+
+Use whole numbers. For the learner, `1 ≤ fast < slow ≤ 2^48`, depth 1–8 (default 2), lag 0–16 and fee 0–2^48 (both default 0). Limit each observed magnitude to 2^48. For the ceiling, allow at most two million steps with sum of absolute changes at most 2^48 and nonnegative `fee × (steps+1) ≤ 2^48`. Inputs are aligned by index.
+
 ### Weighted outcomes
 
 `compileExpectedLoss(rows, weights, [lo, hi])` minimizes weighted mean loss. A row is `{ name, losses, slope }` with **one integer slope per action**. Use nonnegative integer weights with sum `W` between 1 and 1,000,000,000. Zero-weight outcomes can receive weight. Ties go to the earliest row. [Worked put](expected.md) · [Parcel review](jev.md)

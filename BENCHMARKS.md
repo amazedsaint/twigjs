@@ -4,7 +4,35 @@ If you just need a winner, time a loop first. On the [shuttle](#robot-shuttle-re
 
 These are recorded runs. Compare methods **within a table**. Machines and workloads differ. After [setup](README.md#quick-start), use the command in each section to rerun it with your checkout.
 
-[Finance](#finance) · [Rolling fees](#rolling-fees) · [Error radius](#how-much-error-changes-a-decision) · [Large jumps](#jumping-over-empty-ranges) · [Hedges](#hedging-a-rate-move) · [GB10](#depth-frames-on-the-gb10) · [Radio](#radio-batches) · [Shuttle](#robot-shuttle-replay) · [Earlier versions](#interval-construction-in-03)
+[Stock histories](#switching-histories) · [Finance](#finance) · [Rolling fees](#rolling-fees) · [Error radius](#how-much-error-changes-a-decision) · [Large jumps](#jumping-over-empty-ranges) · [Hedges](#hedging-a-rate-move) · [GB10](#depth-frames-on-the-gb10) · [Radio](#radio-batches) · [Shuttle](#robot-shuttle-replay) · [Earlier versions](#interval-construction-in-03)
+
+## Switching histories
+
+Can the search make its own next search cheaper? We let it build links after observing repeated work. Each further level composes the last link table with itself. [How the query works](docs/history.md#how-the-search-changes-its-own-work)
+
+The control called **Frozen** uses the identical adaptive search for the first quarter of the queries, then refuses further builds. The timer includes that first quarter. Two independent implementations use a fixed jump of eight records or a sparse range table plus one forward pass per penalty. Those specialists know the inputs are valid. A scalar replay serves as an extra control on occasional queries.
+
+| Eight stocks, 2000–2017, ms | Scan | Links | Six levels | Adaptive | Frozen | Stride 8 | Sparse |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Every 64th close | 4.11 | 3.58 | 4.52 | 2.55 | 2.40 | 3.02 | 8.56 |
+| Small penalties | 13.40 | 12.91 | 13.50 | 15.42 | 15.94 | 19.67 | 28.20 |
+| Daily, 8 penalties × 9 windows | 127.92 | 51.67 | 56.05 | 53.51 | 49.90 | 55.31 | 58.64 |
+| Long windows, 6 penalties × 4 windows | 287.74 | 51.97 | 25.91 | 27.60 | 26.86 | 22.88 | 19.98 |
+
+The scalar replay took 46.45 ms on the occasional queries. Neither adaptive version built an index there. Small timing differences between them reflect noise. The daily grid had 2,583,936 outputs. The adaptive engine evaluated 690,185 extrema or raw points, compared with 1,310,300 for Frozen. That count excludes pointer probes. Frozen still ran faster.
+
+We repeated the timing on the entire second source, November 2004 through December 2025. It overlaps the first. Unlike the [trading evaluation](docs/stocks.md), these timings include every end index.
+
+| Second source, ms | Scan | Links | Six levels | Adaptive | Frozen | Stride 8 | Sparse |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Daily | 132.54 | 53.68 | 53.84 | 64.50 | 57.47 | 61.43 | 54.98 |
+| Long windows | 460.26 | 90.23 | 44.34 | 39.02 | 40.18 | 42.22 | 32.55 |
+
+Repeated indexing helps some searches. We found no reliable advantage over the fastest fixed method. Keep the engine choice explicit when performance matters.
+
+All timings start with the rounded changes in memory. Each fresh session pays for preprocessing, every refinement and any single-step search left after the jumps. Every method writes the entire grid. We compare output bytes after timing. File I/O and trading simulation are separate. Node 24.24 on x64, three warmups, 11 timed sessions per method with rotating order. The JSON includes individual samples plus a synthetic monotone control.
+
+`npm run bench:history` · [Code](bench/history.mjs) · [Baselines](bench/lib/history-baselines.mjs) · [Samples](results/v0.8/history.json) · [Second source](results/v0.8/history-recent.json)
 
 ## Finance
 

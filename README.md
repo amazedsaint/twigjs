@@ -8,7 +8,7 @@ What should your order form say if the customer wants a few more?
 
 **“Switch to the press at 51 copies.”** TwigJS works that out from your pricing function. You don’t have to maintain a separate rule for the cutoff.
 
-[Options and portfolios](docs/finance.md) · [Getting started](docs/README.md) · [Examples](examples/README.md) · [API](docs/api.md) · [Benchmarks](BENCHMARKS.md)
+[Stock experiments](docs/stocks.md) · [Options and portfolios](docs/finance.md) · [Getting started](docs/README.md) · [Examples](examples/README.md) · [API](docs/api.md) · [Benchmarks](BENCHMARKS.md)
 
 <a id="run-the-example"></a>
 
@@ -56,6 +56,21 @@ Call `order.intervals(0)` for the whole range.
 | 51–100 | Press |
 
 Change the setup fee to `960` and run the file again. The press now wins at **81 copies**. See [how to update a quote](docs/planner.md) while the form is open.
+
+## How much price history do you actually need?
+
+We asked whether a fast trading rule or a slower one should decide when to own a stock. Then we let another pair of rules learn which one to follow.
+
+The interesting result came when we gave the next layer **perfect hindsight**. Once the two rules agreed, every selector above them had to make the same trade. In our 2018–2025 replay, by layer 3 even a perfect selector choosing between those positions could earn at most 13.50% annualized. Holding the eight stocks earned 18.10% under the same cost assumptions.
+
+[Read the backtest](docs/stocks.md) for the limits of that result. These are simulated trades in a surviving set of companies. The example below runs on the earlier price archive included here.
+
+```sh
+node examples/stock-learning.mjs
+node examples/stock-history.mjs
+```
+
+We also found a useful shortcut. For this particular score we can tell exactly when older prices have stopped affecting the answer. [Try a three-step example](docs/history.md) or see [what you need to save to undo it](docs/receipts.md).
 
 ## Would you pay $1.18 for a put?
 

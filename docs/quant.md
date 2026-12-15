@@ -67,7 +67,7 @@ In [this trading example](../examples/hedge-fees.ts) you hold at $0–1, reduce 
 
 ## Nine hedges and a year of rates
 
-Run `npm run cases -- quant` for all eleven [finance examples](finance.md). Or run `npm run play`, open the [hedge calculator](http://127.0.0.1:8080/examples/playground/quant.html) and move the fee from $40 to $41.
+Run `npm run cases -- quant` for all fourteen [finance examples](finance.md). Or run `npm run play`, open the [hedge calculator](http://127.0.0.1:8080/examples/playground/quant.html) and move the fee from $40 to $41.
 
 We took the 248 changes between consecutive [2025 Treasury observations](../examples/data/treasury.md). The positions are hypothetical. A one-basis-point rise costs $80 at two years or $120 at ten years. Each hedge lot removes half the corresponding exposure. We allow zero to two lots of each maturity, trying fewer two-year lots first, then fewer ten-year lots.
 

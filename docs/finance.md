@@ -15,6 +15,8 @@ First decide what matters. A put can reduce the loss in a bad month and still re
 
 | What are you trying to answer? | Use | Run with `node examples/…` |
 | --- | --- | --- |
+| Can a rule learn when to switch between two other rules? | [Eight stocks and a frozen baseline](stocks.md) | [stock-learning.mjs](../examples/stock-learning.mjs) |
+| How far back do we need to look? | [When old history stops affecting the answer](history.md) | [stock-history.mjs](../examples/stock-history.mjs) |
 | Which position has the best average outcome? | [Expected loss with uncertain probabilities](expected.md) | [protective-put.ts](../examples/protective-put.ts) |
 | Which hedge leaves me least behind the best deal in hindsight? | [Worst regret](quant.md) | [fx-invoice.ts](../examples/fx-invoice.ts) |
 | Does any hedge stay within a loss cap? | [Eligibility before ranking](quant.md#put-a-dollar-limit-on-the-loss) | [risk-cap.mjs](../examples/risk-cap.mjs) |
@@ -24,7 +26,7 @@ First decide what matters. A put can reduce the loss in a bad month and still re
 | What if some trades become unavailable? | [Protect every smaller menu](menus.md) | [treasury-menus.mjs](../examples/treasury-menus.mjs) |
 | Which stress days are essential to my report? | [Audit the scenario set](support.md) | [treasury-support.mjs](../examples/treasury-support.mjs) |
 
-Run `npm run cases -- quant` for all twelve examples. The [API](api.md#quant) uses integer inputs. Keep units consistent within one calculation. Our put uses cents **per share**. The butterfly uses cents **for the whole trade** and charges commission per contract.
+Run `npm run cases -- quant` for all fourteen examples. The [API](api.md#quant) uses integer inputs. Keep units consistent within one calculation. Our put uses cents **per share**. The butterfly uses cents **for the whole trade** and charges commission per contract.
 
 ## What the Treasury replay taught us
 

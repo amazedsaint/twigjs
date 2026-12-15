@@ -1,0 +1,66 @@
+{
+  "sha": "a6fe5c393d318434814a489c9f1780a5ad852f89ae031cf1aa37a341c92cbbe2",
+  "first": "2012-01-03",
+  "last": "2017-11-10",
+  "fee": 10,
+  "lag": 1,
+  "annualHold": 20.3316,
+  "annualPct": [
+    {
+      "layer": 0,
+      "splits": 4402,
+      "fast": 3.579,
+      "slow": 10.3861,
+      "upper": 70.6653
+    },
+    {
+      "layer": 1,
+      "splits": 1800,
+      "fast": 3.9885,
+      "slow": 6.1185,
+      "upper": 26.293
+    },
+    {
+      "layer": 2,
+      "splits": 774,
+      "fast": 5.1758,
+      "slow": 3.7027,
+      "upper": 12.8394
+    },
+    {
+      "layer": 3,
+      "splits": 304,
+      "fast": 5.0266,
+      "slow": 4.1193,
+      "upper": 7.9296
+    },
+    {
+      "layer": 4,
+      "splits": 138,
+      "fast": 4.8983,
+      "slow": 4.4488,
+      "upper": 6.358
+    },
+    {
+      "layer": 5,
+      "splits": 67,
+      "fast": 4.5902,
+      "slow": 4.5947,
+      "upper": 5.5851
+    },
+    {
+      "layer": 6,
+      "splits": 22,
+      "fast": 4.6676,
+      "slow": 4.5294,
+      "upper": 4.9969
+    },
+    {
+      "layer": 7,
+      "splits": 4,
+      "fast": 4.5479,
+      "slow": 4.6333,
+      "upper": 4.7001
+    }
+  ]
+}

@@ -4,6 +4,14 @@ import { dirname, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { runGuide } from './support/run-guide.mjs'
 
+test('history and stock guides reproduce the stated scores and hindsight path', () => {
+  assert.deepEqual(runGuide('docs/history.md'), [
+    { low:0, high:3, spread:5 }, { low:3, high:3, spread:8 },
+    [-1,-1,1,3], [1,3], { direction:0, inspected:2 }, { low:-1, high:-1, spread:15 }
+  ])
+  assert.deepEqual(runGuide('docs/stocks.md'), [[1,0,0,0], [1,-3,-2,-3], [3,[1,0,0]]])
+})
+
 test('the menu guide guards against losing an action', () => {
   assert.deepEqual(runGuide('docs/menus.md'), [[0], [[0, 1], 2], true])
 })

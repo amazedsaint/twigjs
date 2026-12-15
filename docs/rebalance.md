@@ -64,6 +64,10 @@ For the same 187 moves ending April 2 through December 31, both runs started fla
 
 The Treasury publishes par yields. Actual trades would need executable quotes. The assumed exposures ignore carry and nonlinear pricing. The example has no market impact or fill model. A single historical replay establishes no trading edge. For a broader treatment of turnover costs, see [Boyd et al.](https://web.stanford.edu/~boyd/papers/cvx_portfolio.html).
 
+## Can two identical windows lead to different trades?
+
+Yes. The first trade changes your starting inventory. With a fixed table of worst pairwise gaps, each move strictly lowers the rank of the holding, including the tie rule. A menu of `n` positions can require exactly `n − 1` changes. [See the example and what changes when new prices arrive](convergence.md).
+
 ## API details
 
 - `intervals()` returns inclusive fee ranges. Each gives the loss before fees and total lots traded including the final close. Multiply `turnover` by the fee and add `marketLoss` to get total loss.

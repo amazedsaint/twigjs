@@ -1,0 +1,20 @@
+{
+  "changed": {
+    "sma200": 255,
+    "p1600": 237,
+    "L0slow": 335,
+    "L3slow": 1057,
+    "guard": 232
+  },
+  "start": "2004-11-01",
+  "end": "2017-11-10",
+  "commonDates": 3281,
+  "compared": 26240,
+  "medianAbsoluteBasisPoints": 0.20174489718083333,
+  "over100BasisPoints": 31,
+  "peak": {
+    "name": "JPM",
+    "date": "2009-01-23",
+    "bps": 303.5412590462494
+  }
+}

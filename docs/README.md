@@ -53,6 +53,7 @@ That took 20,002 calls up front. For one shopper, compare two totals. To show ev
 
 | What changes? | Guide |
 | --- | --- |
+| A stock signal depends on yesterday's position | [Replay eight stocks](stocks.md) or [recover a previous score](receipts.md) |
 | A put gets more expensive | [Run the finance examples](finance.md) or [try two errors together](expected.md) |
 | A portfolio drifts | [Move whole lots](portfolio.md) or [replay a trading rule](rebalance.md) |
 | A model revises its probabilities | [Use a Jev-style forecast](jev.md) |

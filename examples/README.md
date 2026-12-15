@@ -7,7 +7,7 @@ node examples/walk-or-bus.ts
 npm run cases -- robotics
 ```
 
-`npm run cases` runs the 31 programs grouped by topic below. `npm run examples` runs all 54. If you change the inputs, update the expected answers in the scripts too.
+`npm run cases` runs the 34 programs grouped by topic below. `npm run examples` runs all 57. If you change the inputs, update the expected answers in the scripts too.
 
 ## Start small
 
@@ -30,6 +30,8 @@ npm run cases -- robotics
 
 | File | Question |
 | --- | --- |
+| [stock-history.mjs](stock-history.mjs) | How often do 60 observations remove the influence of earlier prices? |
+| [stock-learning.mjs](stock-learning.mjs) | Can a rule learn when to trust a second rule? [Replay](../docs/stocks.md) |
 | [protective-put.ts](protective-put.ts) | Can two errors together change whether the put is worth $1.18? |
 | [expiration.ts](expiration.ts) | Which closing prices matter for a call butterfly? |
 | [allocation.ts](allocation.ts) | When is it cheaper to keep the current allocation? |
@@ -73,7 +75,7 @@ npm run cases -- robotics
 | --- | --- |
 | `npm run cases -- web` | [Index a catalog](search-index.ts) or [send inventory changes](dashboard-refresh.ts) |
 | `npm run cases -- biology` | [Review penguin records](penguin-review.mjs) or [choose bird survey sites](bird-survey.ts) |
-| `npm run cases -- simulations` | [Space checkpoints](simulation-checkpoints.ts) or [schedule a parcel pickup](simulation-events.ts) |
+| `npm run cases -- simulations` | [Space checkpoints](simulation-checkpoints.ts) or [schedule a parcel pickup](simulation-events.ts). [Check an Ising chain](ising-chain.mjs) |
 | `npm run cases -- business` | [Order sandwiches](inventory-order.ts) or [split deliveries](order-fulfillment.ts). [Try two Jev-style forecasts](jev-choice.mjs) |
 
 [Check the calculations](../docs/applications.md)
