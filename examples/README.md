@@ -1,8 +1,22 @@
 # Pick a question
 
-Each file runs on its own. The prices are made up so you can change a number and check the answer by hand.
+Each file runs on its own. Prices and hardware timings are illustrative. The penguin example uses published observations, and the compression script measures your machine.
 
 From the repository root, run `npm ci` and `npm run build` once with Node 22.18+ or Node 24. Then try `node examples/walk-or-bus.ts`, or use `npm run examples` to run everything. Some scripts deliberately fail if you change the inputs without updating the expected answer.
+
+## Ten worked examples with independent checks
+
+Run `npm run cases` for all ten. To see one pair, use the command in the first column. Each file also runs directly with Node. The [worked calculations](../docs/applications.md) explain exactly what was checked.
+
+| Run | First example | Second example |
+| --- | --- | --- |
+| `npm run cases -- biology` | [Penguin records](penguin-review.mjs). Inspect the one pair that changes record 110, then see why 112 is different. | [Bird surveys](bird-survey.ts). Compare checklists without counting shared species twice. |
+| `npm run cases -- robotics` | [Warehouse trip](robot-picking.ts). Replay the two aisle crossings instead of trusting the combined time. | [Inspection rail](robot-inspection.ts). Booking the preferred dock adds 92 m to a shift. |
+| `npm run cases -- simulations` | [Replay checkpoints](simulation-checkpoints.ts). The 41st jump makes more frequent saves worthwhile. | [Next event](simulation-events.ts). Compare the event calculation with a clock that advances one second at a time. |
+| `npm run cases -- web` | [Product search](search-index.ts). Build an index, then compare both matching IDs and operation counts. | [Live dashboard](dashboard-refresh.ts). Serialize both messages and reconstruct all 90 inventory states. |
+| `npm run cases -- business` | [Café inventory](inventory-order.ts). Compare every tray count at each busy-day probability. | [Fulfillment](order-fulfillment.ts). Compare nine plans with every assignment of ten orders. |
+
+For a hands-on example, run `npm run play` and open the [penguin viewer](http://127.0.0.1:8080/examples/playground/birds.html). Every cell in the grid is checked against the original distance formula.
 
 ## Hardware and networking
 

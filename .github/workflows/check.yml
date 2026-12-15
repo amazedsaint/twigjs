@@ -18,7 +18,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm pack --dry-run
-      - name: Load both playgrounds in Chrome
+      - name: Load each playground in Chrome
         if: matrix.node == 24
         run: |
           node scripts/play.mjs &
@@ -37,4 +37,10 @@ jobs:
             grep -Fq 'id="winner">Remote<' "$RUNNER_TEMP/edge.html"
             grep -Fq 'id="total">41 ms<' "$RUNNER_TEMP/edge.html"
             grep -Fq 'id="interval">Up to ±3 ms each<' "$RUNNER_TEMP/edge.html"
+            timeout 45s google-chrome --headless --disable-gpu --disable-background-networking \
+              --user-data-dir="$(mktemp -d)" --window-size="$width,940" \
+              --virtual-time-budget=3500 --dump-dom http://127.0.0.1:8080/examples/playground/birds.html > "$RUNNER_TEMP/birds.html"
+            grep -Fq 'id="changes">1 of 121<' "$RUNNER_TEMP/birds.html"
+            grep -Fq 'id="winner">Adelie<' "$RUNNER_TEMP/birds.html"
+            grep -Fq 'id="selection">43.2 mm × 19.0 mm<' "$RUNNER_TEMP/birds.html"
           done

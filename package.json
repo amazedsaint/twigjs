@@ -26,6 +26,7 @@
     "demo": "node examples/demo.ts",
     "horizon": "node bench/horizon.mjs",
     "examples": "node scripts/examples.mjs",
+    "cases": "node scripts/examples.mjs --cases",
     "check": "npm run build && tsc -p tsconfig.examples.json && npm test && npm run examples",
     "play": "node scripts/play.mjs",
     "bench:intervals": "node bench/intervals.mjs",

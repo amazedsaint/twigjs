@@ -90,7 +90,7 @@ To use the SDK in another project, run `npm pack` in the checkout. Then run `npm
 
 ## What if two things change together?
 
-A warehouse scanner can identify a part from a photo in 48 ms. A remote GPU needs only 9 ms of compute, but you also have to send the photo and wait in line.
+Suppose a warehouse scanner can identify a part from a photo in 48 ms. A remote GPU needs only 9 ms of compute, but you also have to send the photo and wait in line.
 
 Right now the network trip takes 24 ms and the queue takes 8 ms. The remote job finishes in 41 ms. You have 7 ms to spare.
 
@@ -121,6 +121,30 @@ Yes, even at the slowest corner. The remote job takes exactly 48 ms there and wi
 
 A successful check lets `winner()` reuse the choice anywhere in that box. If you don't know what ranges to ask about, `job.explain()` finds a nearest change. Here, adding 4 ms to **both** delays is enough. [How TwigJS checks the whole box](docs/geometry.md)
 
+## Can a stable answer still be wrong?
+
+Yes. In a [field notebook example](examples/penguin-review.mjs), we used bill measurements from 2007 and 2008 to build a profile for each penguin species. Then we checked 119 records from 2009. Would the same profile stay closest if both measurements could vary by half a millimeter in steps of 0.1 mm?
+
+**Record 110** changes at just one of 121 measurement pairs. Changing either number alone misses it. **Record 112** selects Chinstrap at every pair. The field record says Adélie.
+
+Across all 119 records, 101 matches stayed the same throughout their grids. **Eleven of those stable matches disagreed with the recorded species.** TwigJS can establish what the scoring rule will do. Whether that rule makes a good prediction is a separate question.
+
+After `npm run play`, open the [penguin viewer](http://127.0.0.1:8080/examples/playground/birds.html). Click **Show a different match**, then **Try #112**. [See the data and the complete calculation](docs/applications.md#biology).
+
+## Ten decisions you can check
+
+Run `npm run cases` for all ten, or try `npm run cases -- robotics`. Each example checks its results against a second calculation before printing them.
+
+| Domain | Try this | Another decision |
+| --- | --- | --- |
+| Biology | [Which penguin records need a closer look?](examples/penguin-review.mjs) | [Which two survey sites cover more priority species?](examples/bird-survey.ts) |
+| Robotics | [Can a one-second lift delay change the best route?](examples/robot-picking.ts) | [How far does a robot travel when its usual dock is booked?](examples/robot-inspection.ts) |
+| Simulations | [When should a viewer save more checkpoints?](examples/simulation-checkpoints.ts) | [Which event happens first if a delivery is late?](examples/simulation-events.ts) |
+| Web apps | [How many filters justify building a search index?](examples/search-index.ts) | [When is a patch bigger than the entire dashboard?](examples/dashboard-refresh.ts) |
+| Business apps | [Should the café order another tray?](examples/inventory-order.ts) | [Can one cent change how ten orders are split?](examples/order-fulfillment.ts) |
+
+[Read the derivations](docs/applications.md). The penguin measurements come from published field observations. The other cases use constructed inputs. The checks establish the decisions within each stated model.
+
 ## What can TwigJS read?
 
 | What your code does | Where to start |
@@ -144,7 +168,7 @@ Some decisions don't fit. A [radio can fit eight readings in a frame](examples/p
 | [Walk home or wait for the bus?](examples/walk-or-bus.ts) | At 7 minutes, wait. At 8 minutes, walking gets you there just as fast. |
 | [Can adding coffee make my order cheaper?](examples/groceries.ts) | Put a $4 jar in a $46 basket and save $2.99 on the order. Start at $45.99 and you miss free delivery by a penny. |
 
-[Browse all 22 examples](examples/README.md) or run `npm run examples`. The [systems guide](docs/systems.md) separates illustrative numbers from the measurements you can repeat.
+[Browse all 32 examples](examples/README.md) or run `npm run examples`. The [systems guide](docs/systems.md) separates illustrative numbers from the measurements you can repeat.
 
 ## Is it faster than my loop?
 

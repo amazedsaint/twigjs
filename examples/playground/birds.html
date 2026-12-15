@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How close is the match? · TwigJS</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./birds.css">
+  <link rel="icon" href="data:,">
+  <script type="module" src="./birds.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="30" height="30" fill="none" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M7 28L21 5M13 18l11-2M13 18L8 8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="21" cy="5" r="4"/><circle cx="24" cy="16" r="4"/><circle cx="8" cy="8" r="4"/>
+      </svg>
+      TwigJS
+    </div>
+    <span>Decision playground</span>
+    <button type="button" id="reset" disabled>Reset example</button>
+  </header>
+  <main>
+    <h1>How close is the match?</h1>
+    <p class="lead">Take a penguin observed in 2009. Which species has the closest average bill
+      measurements from 2007 and 2008? Try changing length and depth by half a millimeter each.</p>
+    <p id="loading" role="status">Checking the observations against the full grid…</p>
+    <div id="panel" hidden>
+      <div class="browse">
+        <label for="bird">Field record</label>
+        <button id="previous" aria-label="Previous record">←</button>
+        <select id="bird"></select>
+        <button id="nextBird" aria-label="Next record">→</button>
+        <span class="caption" id="position"></span>
+        <button id="other">Try #112</button>
+      </div>
+      <section class="workspace" aria-label="Penguin bill measurements">
+        <div class="plot">
+          <div class="top" aria-live="polite" aria-atomic="true">
+            <div><p class="caption">Length × depth</p><strong id="selection"></strong></div>
+            <div><p class="caption">Closest profile</p><strong id="winner"></strong></div>
+          </div>
+          <div class="axes">
+            <span class="depth">Depth (mm)</span>
+            <div class="ticks" id="depthTicks" aria-hidden="true"></div>
+            <div id="map" role="group" aria-label="Bill measurements" aria-describedby="instructions"></div>
+            <div class="ticks" id="lengthTicks" aria-hidden="true"></div>
+            <span class="length">Length (mm)</span>
+          </div>
+          <div class="legend">
+            <span><b data-species="Adelie">A</b>Adelie</span>
+            <span><b data-species="Chinstrap">C</b>Chinstrap</span>
+            <span><b data-species="Gentoo">G</b>Gentoo</span>
+          </div>
+          <p class="caption" id="instructions">The ring marks the observation. Pick a square or
+            use the arrow keys to move in steps of 0.1 mm.</p>
+        </div>
+        <div class="answer" aria-live="polite">
+          <div>
+            <div class="eyebrow">Recorded species</div>
+            <strong id="recorded"></strong>
+            <p id="observed"></p>
+          </div>
+          <div class="explanation">
+            <div class="eyebrow">Pairs that change the match</div>
+            <strong id="changes"></strong>
+            <p id="summary"></p>
+            <button id="jump">Show a change</button>
+          </div>
+          <div>
+            <div class="eyebrow">What to look for</div>
+            <p id="lesson"></p>
+          </div>
+        </div>
+      </section>
+      <p class="caption note">TwigJS checks whether one profile stays closest across this whole grid.
+        The demo also compares every square directly. The ±0.5 mm range is hypothetical.
+        The count describes how many pairs change the answer. It doesn't estimate a species probability.</p>
+    </div>
+    <p class="caption">Data by Kristen Gorman and Palmer Station LTER, via
+      <a href="https://allisonhorst.github.io/palmerpenguins/">palmerpenguins</a>.</p>
+  </main>
+</body>
+</html>

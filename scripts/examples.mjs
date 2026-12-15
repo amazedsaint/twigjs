@@ -1,6 +1,31 @@
 import { readdirSync } from 'node:fs'
-for (const file of readdirSync(new URL('../examples/', import.meta.url)).sort()) {
-  if (!file.endsWith('.ts') && !file.endsWith('.mjs')) continue
+
+const cases = new Map([
+  ['biology', ['penguin-review.mjs', 'bird-survey.ts']],
+  ['robotics', ['robot-picking.ts', 'robot-inspection.ts']],
+  ['simulations', ['simulation-checkpoints.ts', 'simulation-events.ts']],
+  ['web', ['search-index.ts', 'dashboard-refresh.ts']],
+  ['business', ['inventory-order.ts', 'order-fulfillment.ts']]
+])
+
+const files = readdirSync(new URL('../examples/', import.meta.url))
+  .filter(name => name.endsWith('.ts') || name.endsWith('.mjs')).sort()
+const [mode, topic] = process.argv.slice(2)
+if (mode === '--cases' && topic && !cases.has(topic)) {
+  throw Error('Choose one of ' + [...cases.keys()].join(', '))
+}
+
+async function run(file) {
   console.log('\n' + file)
   await import('../examples/' + file)
+}
+
+if (mode === '--cases') {
+  for (const [domain, examples] of cases) {
+    if (topic && topic !== domain) continue
+    console.log('\n' + domain.toUpperCase())
+    for (const file of examples) await run(file)
+  }
+} else {
+  for (const file of files) await run(file)
 }
