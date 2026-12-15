@@ -18,3 +18,17 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm pack --dry-run
+      - name: Load the shipping example in Chrome
+        if: matrix.node == 24
+        run: |
+          node scripts/play.mjs &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsSL --retry 5 --retry-connrefused http://127.0.0.1:8080/ > /dev/null
+          for width in 390 1360; do
+            timeout 45s google-chrome --headless --disable-gpu --disable-background-networking \
+              --user-data-dir="$(mktemp -d)" --window-size="$width,940" \
+              --virtual-time-budget=2500 --dump-dom http://127.0.0.1:8080/ > "$RUNNER_TEMP/demo.html"
+            grep -F 'id="winner">Box<' "$RUNNER_TEMP/demo.html"
+            grep -F 'id="interval">$0.00 to $3.00<' "$RUNNER_TEMP/demo.html"
+          done
