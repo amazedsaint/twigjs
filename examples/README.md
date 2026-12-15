@@ -30,11 +30,11 @@ npm run cases -- robotics
 
 | File | Question |
 | --- | --- |
-| [fx-invoice.ts](fx-invoice.ts) | Why does the choice for a €100,000 invoice change at $667? |
+| [fx-invoice.ts](fx-invoice.ts) | Why does the choice change at a $667 fee or $201 of independent error? |
 | [hedge-fees.ts](hedge-fees.ts) | Why reduce at $2 and hold again at $4? |
 | [treasury-hedge.mjs](treasury-hedge.mjs) | Do nine extreme days give the same answer as all 248 moves? |
 | [risk-cap.mjs](risk-cap.mjs) | When does a $1,000 loss cap rule out every hedge? |
-| [rolling-hedge.mjs](rolling-hedge.mjs) | Does updating daily beat always covering half? |
+| [rolling-hedge.mjs](rolling-hedge.mjs) | Which of 188 daily windows need a new schedule? Does the rule beat half cover? |
 | [option-stress.ts](option-stress.ts) | What goes wrong when you drop the middle price? |
 
 ### The shuttle

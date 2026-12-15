@@ -182,6 +182,27 @@ Compare each action with the cheapest action in the same scenario, charging both
 
 Use signed 32-bit endpoints and integer coefficients. Require `abs(loss) + max(1, abs(lo), abs(hi)) * abs(slope) ≤ 2^49` for every cell. Builds and verification require `rows² × scenarios ≤ 2,000,000`. Proof generation requires `spans × rows ≤ 2,000,000`.
 
+### Rolling scenarios
+
+`compileRollingRegret(rows, domain)` starts with the same loss table as `compileRegret`, ordered oldest first. Give each action one fixed numeric slope. The initial column count sets the window length.
+
+```ts
+import { compileRollingRegret } from '@twigjs/decision/quant'
+
+const live = compileRollingRegret([
+  { name: 'Open', losses: [3000, -2000], slope: 0 },
+  { name: 'Lock', losses: [0, 0], slope: 2 }
+], [0, 1500])
+
+console.log(live.winner(100)) // 1
+live.push([-500, 0])          // drops [3000, 0], appends a new day
+console.log(live.winner(100)) // 0
+```
+
+`push(losses)` replaces the oldest scenario with one **pre-fee** loss per row. Invalid columns throw before eviction. Use the same read methods as `compileRegret`. In explanations and certificates, scenario 0 always refers to the oldest *current* column. Check proofs against the corresponding window. Recompile if the menu or slopes change.
+
+`stats()` counts pushes (`updates`), updates that change any tracked maximum (`peakChanges`), discarded schedules (`invalidations`) and lazy schedule builds (`builds`). `slopeGroups` counts distinct fee slopes. [Worked replay](quant.md#what-held-up-the-next-day) · [Reuse rule](quant-math.md#when-can-we-reuse-yesterdays-schedule)
+
 ### Two linear factors
 
 `compileHedge(book, shocks, fees)` takes rows `{ name, exposure: [u, v], turnover, fixed? }` and shocks `[x, y]`. Cost is `fixed + u*x + v*y + turnover*fee`. Fixed cost defaults to zero. Use safe integers and nonnegative turnover and fees. The coefficient bound applies after pricing.
@@ -193,6 +214,8 @@ To check all shocks, call `verifyRegret(hedgeRows(book, shocks), fees, plan.cert
 `compileCappedHedge(book, shocks, fees, maxLoss)` screens signed losses including fees. Only survivors compete. `eligible(fee)` lists original row indices. `winner(fee)` and interval winners can be `null`. Use an integer cap within ±2^49 and `rows³ × vertices ≤ 2,000,000`.
 
 ### Quote uncertainty
+
+[`regretRadius(losses)`](quant.md#how-wrong-can-the-quotes-be) takes the signed integer loss matrix **after fees**. It returns the first minimax `winner` and the largest safe integer error per cell (`radius`). `counterexample` supplies a loss matrix and a different winner at the next tick. With one row the radius is `Infinity` and there’s no counterexample. Inputs must lie within ±2^49. A returned counterexample can exceed that input limit.
 
 `checkRegretBox(winner, bounds)` takes a row index and one independent `[low, high]` per action and scenario **after fees**. Use inclusive integers within ±2^49. When `stable` is false, `counterexample` gives a possible `losses` matrix and its actual `winner`. Keep every scenario. [Why interior points matter](quant-math.md#what-if-the-quotes-are-wrong)
 

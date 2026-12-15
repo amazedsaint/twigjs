@@ -38,6 +38,29 @@ console.log(verifyRegret(choices, [0, 1500], plan.certificate())) // true
 
 At $666 per block the worst gaps are $1,666 for half and $1,668 for open. Raise the fee one dollar and leaving the invoice open wins. [The script](../examples/fx-invoice.ts) checks all 1,501 fees.
 
+## How wrong can the quotes be?
+
+Keep the fee at $100. Suppose each entry in the cost table can be wrong by a different amount. How big can those errors get before you'd reconsider locking half?
+
+```ts
+import { regretRadius } from '@twigjs/decision/quant'
+
+const net = choices.map(row => row.losses.map(v => v + 100 * row.slope))
+const { winner, radius, counterexample } = regretRadius(net)
+console.log(choices[winner].name, radius) // Lock half, 200
+if (counterexample) console.log(counterexample.losses)
+```
+
+**At ±$200 per entry, half still wins for every combination.** At ±$201 the following costs are possible.
+
+| Choice | Euro rises | Euro falls | Worst regret |
+| --- | ---: | ---: | ---: |
+| Leave open | $3,201 | −$1,799 | $3,202 |
+| Lock half | $1,801 | −$699 | $1,802 |
+| Lock all | −$1 | −$1 | **$1,798** |
+
+Full cover now wins by $4. These are independent errors in estimated costs. If only the bank fee changes, use the $667 cutoff instead. [How the error bound works](quant-math.md#the-first-error-that-can-change-the-decision)
+
 ## Why the trade can disappear and come back
 
 In [this trading example](../examples/hedge-fees.ts) you hold at $0–1, reduce at $2–3 and hold again at $4–15. Exiting never wins overall, yet it sets the cheapest price in one scenario at $2. Dropping it changes the answer. Even [a dollar of quote uncertainty](quant-math.md#what-if-the-quotes-are-wrong) can flip that decision.
@@ -77,6 +100,8 @@ At $25 per lot the worst day for regret was August 1. Yields fell 25 and 14 basi
 
 The fixed half hedge had $115 less worst-case regret. The rolling rule saved $1,625 in fees. On four days its gap exceeded the previous window’s maximum. Picking a fixed hedge *after* seeing all 188 moves gives $1,730 worst regret.
 
+To replay the same decisions, run `node examples/rolling-hedge.mjs`. The script builds the first schedule, then replaces one day at a time. It needed **21 builds for 188 windows**. A different date can produce the same worst gap. The script checks each updated proof against all 60 current dates. [How to update a window](api.md#rolling-scenarios)
+
 These windows overlap. One year of yield changes with assumed exposures says little about future returns. The model omits carry and actual bond pricing.
 
-[Replay output](../results/v0.5/rolling.json) · [API](api.md#quant) · [Proof](quant-math.md) · [Runtime costs](../BENCHMARKS.md#hedging-a-rate-move)
+[Replay output](../results/v0.5/rolling.json) · [API](api.md#quant) · [Proof](quant-math.md) · [Runtime costs](../BENCHMARKS.md#rolling-fees)

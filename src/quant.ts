@@ -1,8 +1,10 @@
 import { compileRegret, verifyRegret } from './regret.js'
 import type { RegretRow } from './regret.js'
-import { checkRegretBox } from './regret-box.js'
+import { checkRegretBox, regretRadius } from './regret-box.js'
 
-export { compileRegret, verifyRegret, checkRegretBox }
+export { compileRegret, verifyRegret, checkRegretBox, regretRadius }
+export { compileRollingRegret } from './rolling.js'
+export type { RollingRegretDecision } from './rolling.js'
 export type { RegretRow, RegretDecision, RegretWitness, RegretProof } from './regret.js'
 
 /** Observed moves in two factors, expressed in integer ticks. */
@@ -52,6 +54,7 @@ export function hedgeRows(book: readonly Hedge[], shocks: readonly Shock[]): Reg
   if (!book.length || !shocks.length) throw RangeError('Expected hedges and shocks')
   for (const p of shocks) pair(p)
   return Array.from(book, h => {
+    if (typeof h?.name !== 'string') throw RangeError('Expected a named hedge')
     pair(h.exposure)
     const fixed = h.fixed === undefined ? 0 : h.fixed
     if (!Number.isSafeInteger(fixed) || !Number.isSafeInteger(h.turnover) || h.turnover < 0) {
@@ -90,7 +93,7 @@ export function compileHedge(book: readonly Hedge[], shocks: readonly Shock[], f
   }
 }
 
-/** Screen each action by worst absolute loss INCLUDING the fee. The oracle
+/** Screen each action by its largest signed loss, including the fee. The oracle
  * uses the very same eligible set. A null winner means nothing fits. */
 export function compileCappedHedge(book: readonly Hedge[], shocks: readonly Shock[],
                                     fees: readonly [number, number], maxLoss: number) {
@@ -130,18 +133,23 @@ export function compileCappedHedge(book: readonly Hedge[], shocks: readonly Shoc
       if (prior && prior.winner === run.winner) prior.hi = run.hi
       else bands.push(run)
     }
-    return { end, eligible, fit }
+    // The translated bands already contain every decision. Release the
+    // subplan's pairwise cache and witnesses before building the next one.
+    return { hi: end, eligible }
   })
-  function span(fee: number) {
+  function at<T extends { hi: number }>(ranges: T[], fee: number): T {
     if (!Number.isInteger(fee) || fee < lo || fee > hi) throw RangeError('Fee outside integer domain')
-    return spans.find(s => s.end >= fee)!
+    let l = 0, r = ranges.length - 1
+    while (l < r) {
+      const mid = (l + r) >>> 1
+      if (fee > ranges[mid].hi) l = mid + 1
+      else r = mid
+    }
+    return ranges[l]
   }
   return {
-    winner(fee: number) {
-      const { eligible, fit } = span(fee)
-      return fit ? eligible[fit.winner(fee)] : null
-    },
-    eligible(fee: number) { return span(fee).eligible.slice() },
+    winner(fee: number) { return at(bands, fee).winner },
+    eligible(fee: number) { return at(spans, fee).eligible.slice() },
     intervals: () => bands.map(b => ({ ...b }))
   }
 }

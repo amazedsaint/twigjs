@@ -12,7 +12,8 @@ test('API examples use current rows and keep a box query separate from setInputs
       winner: 0, radius: 1, ranges: { lift: [0, 15], crossing: [4, 20] },
       counterexample: { inputs: { lift: 12, crossing: 4 }, winner: 1 }
     },
-    true, { lift: 12, crossing: 4 }, 0, 1
+    true, { lift: 12, crossing: 4 }, 0, 1,
+    1, 0
   ])
 })
 

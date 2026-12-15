@@ -63,7 +63,14 @@ function build<R>(fn:Selector<R>,groups:Data<R>,start:number,options:Options,d:D
   let events=!!make && strategy==='events';
   // A missing entry is cold. Null means this version failed the exactness guards.
   const plans=new Array<Envelope|null|undefined>(n);
-  let bucket: (Event[]|undefined)[]=events?new Array(hi-lo+1):[];
+  // Avoid reserving a million mostly empty slots for a handful of cutoffs.
+  // Dense arrays still make the common, short slider walk cheap.
+  const jumpLimit=Math.max(256,8*n);
+  const sparse=hi-lo>Math.max(4096,jumpLimit);
+  function buckets():Record<number,Event[]|undefined>{
+    return sparse ? Object.create(null) : new Array(hi-lo+1);
+  }
+  let bucket:Record<number,Event[]|undefined> = events?buckets():[];
   let links=events?new Array<Event[]|undefined>(n):[];
   const current=new Int32Array(n), heat=new Uint8Array(n);
   const cachedAt=new Float64Array(n).fill(NaN);
@@ -83,6 +90,7 @@ function build<R>(fn:Selector<R>,groups:Data<R>,start:number,options:Options,d:D
       for(const e of links[i]!){
         const list=bucket[e.at-lo]!, tail=list.pop()!;
         if(tail!==e){list[e.slot]=tail;tail.slot=e.slot}
+        if(sparse&&!list.length)delete bucket[e.at-lo];
       }
       links[i]=undefined;
     }
@@ -131,8 +139,8 @@ function build<R>(fn:Selector<R>,groups:Data<R>,start:number,options:Options,d:D
       }
     }else{
       streak=dense&&costly<4&&!cooldown?streak+1:0;
-      if(streak>=promoteAfter && retained*2>=n && hi-lo<=65536 && crossings<=4*n){
-        bucket=new Array(hi-lo+1);links=new Array(n);events=true;++switches;
+      if(streak>=promoteAfter && retained*2>=n && crossings<=4*n){
+        bucket=buckets();links=new Array(n);events=true;++switches;
         for(let i=0;i<n;i++){const p=plans[i];if(p)link(i,p)}
         streak=0;
       }
@@ -141,12 +149,25 @@ function build<R>(fn:Selector<R>,groups:Data<R>,start:number,options:Options,d:D
     tick=(tick+1)>>>0;
     if(!tick){seen.fill(0);changedAt.fill(0);tick=1}
   }
+  // A jump only needs the final winner. Count crossed boundaries from the
+  // difference of interval indices so auto sees exactly the same workload.
+  function jump(rate:number){
+    for(let i=0;i<n;i++){
+      const p=plans[i];
+      if(!p||p.starts.length===1)continue;
+      const j=locate(p,rate);
+      current[i]=p.winners[j];
+      if(adaptive)lastChanges+=Math.abs(j-locate(p,x));
+    }
+  }
   function setRate(rate:number){
     validRate(rate);
     if(x===rate)return;
     if(adaptive)observe(rate);
     lastChanges=0;
-    if(events){
+    if(events&&Math.abs(rate-x)>jumpLimit){
+      jump(rate);
+    }else if(events){
       for(let t=x+1;t<=rate;++t){
         const b=bucket[t-lo]; if(!b)continue;
         lastChanges+=b.length;

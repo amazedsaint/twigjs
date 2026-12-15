@@ -18,14 +18,14 @@ export interface RegretDecision {
 }
 
 type Domain = readonly [number, number]
-type Line = RegretWitness & { a: number; b: number; row: number }
+export type Line = RegretWitness & { a: number; b: number; row: number }
 type Piece = { lo: number; line: Line }
 const bound = 2 ** 49
 const at = (line: Line, x: number) => line.a + line.b * x
 const slopeAt = (r: RegretRow, s: number) => typeof r.slope === 'number' ? r.slope : r.slope[s]
 const loss = (r: RegretRow, s: number, x: number) => r.losses[s] + slopeAt(r, s) * x
 
-function validate(rows: readonly RegretRow[], domain: Domain) {
+export function validate(rows: readonly RegretRow[], domain: Domain) {
   if (!Array.isArray(domain) || domain.length !== 2 ||
     !Number.isInteger(domain[0]) || !Number.isInteger(domain[1]) ||
     domain[0] < -(2 ** 31) || domain[1] >= 2 ** 31 || domain[0] > domain[1]) {
@@ -95,6 +95,11 @@ function upper(rows: readonly RegretRow[], i: number, [lo, hi]: Domain,
       }
     }
   }
+  return envelope(lines, lo, hi)
+}
+
+// Shared by ordinary menus and sliding windows. Both supply the same gap lines.
+export function envelope(lines: Line[], lo: number, hi: number) {
   lines.sort((u, v) => u.b - v.b || v.a - u.a)
   const hull: Piece[] = []
   for (const line of lines) {
@@ -162,27 +167,48 @@ export function compileRegret(initial: readonly RegretRow[], domain: Domain): Re
       return true
     })
     const hulls = rows.map((_, i) => upper(rows, i, [lo, hi], peaks, unchanged, prior))
-    let layer = hulls
-    while (layer.length > 1) {
-      const next: Piece[][] = []
-      for (let i = 0; i < layer.length; i += 2) {
-        next.push(layer[i+1] ? lowerOf(layer[i], layer[i+1], hi) : layer[i])
-      }
-      layer = next
-    }
-    const best = layer[0], bands: Interval[] = []
-    for (const piece of best) {
-      const last = bands[bands.length - 1]
-      if (last?.winner === piece.line.row) continue
-      if (last) last.hi = piece.lo - 1
-      bands.push({ lo: piece.lo, hi, winner: piece.line.row })
-    }
-    return { rows, hulls, best, bands, peaks }
+    return { rows, ...schedule(hulls, hi), peaks }
   }
   let state = build(initial)
+  return {
+    ...readSchedule(lo, hi, () => state,
+      ({ scenario, oracle }) => ({ scenario, oracle }),
+      (i, s, x) => loss(state.rows[i], s, x)),
+    replace(rows) {
+      validate(rows, [lo, hi])
+      state = build(rows, state)
+    }
+  }
+}
+
+export function schedule(hulls: Piece[][], hi: number) {
+  let layer = hulls
+  while (layer.length > 1) {
+    const next: Piece[][] = []
+    for (let i = 0; i < layer.length; i += 2) {
+      next.push(layer[i+1] ? lowerOf(layer[i], layer[i+1], hi) : layer[i])
+    }
+    layer = next
+  }
+  const best = layer[0], bands: Interval[] = []
+  for (const piece of best) {
+    const last = bands[bands.length - 1]
+    if (last?.winner === piece.line.row) continue
+    if (last) last.hi = piece.lo - 1
+    bands.push({ lo: piece.lo, hi, winner: piece.line.row })
+  }
+  return { hulls, best, bands }
+}
+
+// A window can retain its schedule while the scenario attaining a maximum
+// expires. Resolve witnesses against the live data only when requested.
+export function readSchedule(lo: number, hi: number, current: () => ReturnType<typeof schedule>,
+  resolve: (line: Line) => RegretWitness,
+  price: (row: number, scenario: number, x: number) => number): Omit<RegretDecision, 'replace'> {
   function range(x: number) {
     if (!Number.isInteger(x) || x < lo || x > hi) throw RangeError('Input outside integer domain')
-    return state.bands[locate(state.bands, x)]
+    const { bands } = current()
+    return bands[locate(bands, x)]
   }
   return {
     winner: x => range(x).winner,
@@ -191,7 +217,7 @@ export function compileRegret(initial: readonly RegretRow[], domain: Domain): Re
         throw RangeError('Expected Int32Array input and sufficient output space')
       }
       if (inputs.buffer === out.buffer && inputs.byteOffset !== out.byteOffset) inputs = inputs.slice()
-      const runs = state.bands
+      const runs = current().bands
       for (let k = 0; k < inputs.length; k++) {
         const x = inputs[k]
         if (x < lo || x > hi) throw RangeError('Input outside integer domain')
@@ -203,37 +229,50 @@ export function compileRegret(initial: readonly RegretRow[], domain: Domain): Re
       }
       return out
     },
-    intervals: () => state.bands.map(r => ({ ...r })),
+    intervals: () => current().bands.map(r => ({ ...r })),
     explain(x) {
       const band = range(x)
-      const { rows, best } = state
+      const { hulls, best } = current()
       const { line } = best[locate(best, x)]
-      const scenario = line.scenario
+      const { scenario } = resolve(line)
       let oracle = 0
-      for (let j = 1; j < rows.length; j++) {
-        if (loss(rows[j], scenario, x) < loss(rows[oracle], scenario, x)) oracle = j
+      for (let j = 1; j < hulls.length; j++) {
+        if (price(j, scenario, x) < price(oracle, scenario, x)) oracle = j
       }
       return { ...band, scenario, oracle, regret: at(line, x) }
     },
     certificate() {
-      const { best, hulls } = state
+      const { best, hulls } = current()
       const starts = new Set(best.map(p => p.lo))
       for (const h of hulls) for (const p of h) starts.add(p.lo)
       if (starts.size * hulls.length > 2_000_000) throw RangeError('Certificate too large')
       const cuts = [...starts].sort((a, b) => a - b)
       return cuts.map((start, k) => ({
         lo: start, hi: (cuts[k+1] ?? hi + 1) - 1, winner: range(start).winner,
-        witnesses: hulls.map(h => {
-          const { scenario, oracle } = h[locate(h, start)].line
-          return { scenario, oracle }
-        })
+        witnesses: hulls.map(h => resolve(h[locate(h, start)].line))
       }))
-    },
-    replace(rows) {
-      validate(rows, [lo, hi])
-      state = build(rows, state)
     }
   }
+}
+
+// Reprice all the original scenarios independently of the builder. With
+// fixed slopes, an unordered pair needs just its two extreme differences.
+// This verifier never uses the planner's slope groups, queues or hulls.
+function checkPairs(rows: readonly RegretRow[]) {
+  const n = rows.length
+  const gaps = new Float64Array(n * n)
+  for (let i = 1; i < n; i++) for (let j = 0; j < i; j++) {
+    const a = rows[i].losses, b = rows[j].losses
+    let top = -Infinity, bottom = Infinity
+    for (let s = 0; s < a.length; s++) {
+      const gap = a[s] - b[s]
+      top = Math.max(top, gap)
+      bottom = Math.min(bottom, gap)
+    }
+    gaps[i*n + j] = top
+    gaps[j*n + i] = -bottom
+  }
+  return gaps
 }
 
 /** Independently check a complete schedule. Each witness must attain the
@@ -242,16 +281,31 @@ export function verifyRegret(rows: readonly RegretRow[], domain: Domain, proof: 
   validate(rows, domain)
   const m = rows[0].losses.length
   if (!Array.isArray(proof) || !proof.length) return false
+  const n = rows.length
+  // For narrow matrices or short proofs, a direct endpoint scan costs less.
+  const pairs = m >= n && proof.length * 2 >= n && rows.every(r => typeof r.slope === 'number')
+    ? checkPairs(rows) : null
+  const worst = new Float64Array(n)
   let next = domain[0]
   for (const part of proof) {
     if (!part || part.lo !== next || !Number.isInteger(part.hi) || part.hi < next || part.hi > domain[1] ||
         !Array.isArray(part.witnesses) || part.witnesses.length !== rows.length) return false
     for (const x of [part.lo, part.hi]) {
-      const worst = rows.map(() => 0)
-      for (let s = 0; s < m; s++) {
-        let low = Infinity
-        for (const r of rows) low = Math.min(low, loss(r, s, x))
-        for (let i = 0; i < rows.length; i++) worst[i] = Math.max(worst[i], loss(rows[i], s, x) - low)
+      worst.fill(0)
+      if (pairs) {
+        for (let i = 0; i < n; i++) {
+          const slope = rows[i].slope as number
+          for (let j = 0; j < n; j++) {
+            const gap = pairs[i*n + j] + (slope - (rows[j].slope as number)) * x
+            if (gap > worst[i]) worst[i] = gap
+          }
+        }
+      } else {
+        for (let s = 0; s < m; s++) {
+          let low = Infinity
+          for (const r of rows) low = Math.min(low, loss(r, s, x))
+          for (let i = 0; i < n; i++) worst[i] = Math.max(worst[i], loss(rows[i], s, x) - low)
+        }
       }
       let best = 0
       for (let i = 0; i < rows.length; i++) {

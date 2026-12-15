@@ -66,6 +66,10 @@ console.log(quotes.winner(0))           // 1, from the original loop
 
 Here the card costs `0.8` per ride. A fractional field rules out integer intervals. Use the original cents if you have them. [Rounding a floating-point total](../examples/exact-money.ts) can change a tie.
 
+## Can I store the current best price?
+
+Yes. In a strict comparison loop, `best = i` followed by `price = cost(rows[best])` reads the new winner. Reverse the statements and that read still sees the old one. A saved alias of the earlier row also stays old. TwigJS [checks the order](../test/discovery-audit.mjs) and falls back when the cached score would be stale.
+
 ## Reading the diagnostics
 
 | Symptom | What to check |

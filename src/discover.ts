@@ -216,8 +216,12 @@ function loop(stmts: Ast[], s: Scope): Discovery {
     const e = stmt.expression;
     check(stmt.type === "ExpressionStatement" && e.type === "AssignmentExpression" &&
       e.operator === "=", "unexpected branch statement");
-    if (isId(e.left, best) && !indexSet && isId(e.right, i)) indexSet = true;
-    else if (cache && isId(e.left, cache) && !scoreSet) {
+    if (isId(e.left, best) && !indexSet && isId(e.right, i)) {
+      indexSet = true;
+      // After best = i, a fresh rows[best] read sees the candidate. Aliases
+      // evaluated before the branch still refer to the previous winner.
+      s.indexes.set(best, "candidate");
+    } else if (cache && isId(e.left, cache) && !scoreSet) {
       const update = lower(e.right, s);
       check(update.row === "candidate" && equal(candidate, update), "wrong cached score update");
       scoreSet = true;

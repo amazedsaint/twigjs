@@ -67,6 +67,7 @@ For whole-number costs like `setup + perCopy * copies`, TwigJS finds where the l
 | --- | --- |
 | Can adding a $4 item lower the bill? | [Free delivery](docs/README.md#what-happens-when-theres-a-jump-in-the-price) |
 | How much can a hedge fee rise before I'd switch? | [An invoice and a year of Treasury rates](docs/quant.md) |
+| What if every estimate is a little wrong? | [Find the first error that changes the hedge](docs/quant.md#how-wrong-can-the-quotes-be) |
 | Does the fastest robot setting overshoot the stop? | [Shuttle replay](docs/shuttle.md) and [the 10 mm limit](docs/robotics.md#overshoot) |
 | When is a depth frame big enough for the GPU? | [GB10 measurements](docs/gb10.md) |
 

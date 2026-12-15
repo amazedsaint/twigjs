@@ -66,7 +66,13 @@ Run `node examples/activity.ts`. This [second example](../examples/activity.ts) 
 | 13 | 1 | `events` | First read on the detail page |
 | 21 | 1 | `demand` | TwigJS drops the index and keeps all 80 tables |
 
-In `demand` mode each product gets a lookup when you read it. In `events` mode `setRate` walks each integer step and changes the winners at the boundaries it crosses. A jump from 1 to 500 still visits 499 steps. Copying all winners still costs time proportional to the number of products.
+In `demand` mode each product gets a lookup when you read it. In `events` mode a small move updates only the products whose prices cross along the way. Copying all winners still takes time proportional to the number of products.
+
+### What if someone types a new quantity?
+
+With 80 products, a jump from 1 to 100,000 would visit 99,999 steps. Instead, TwigJS looks up the destination in each product’s table. It can skip the steps because only the final choice is visible. For each table, the distance between the old and new interval indices tells the planner how many boundaries it crossed.
+
+The shortcut applies to moves larger than `max(256, 8 × group count)`. For a wide range with few groups, TwigJS stores buckets only at switch points. These thresholds affect cost, never the tie rule. Run [the comparison](../bench/jumps.mjs) with `node bench/jumps.mjs` after building.
 
 ## Tuning auto mode
 
@@ -78,7 +84,7 @@ If `built` climbs while `retained` stays low, check `repairs`. Frequent edits ma
 
 ### When do groups share an index?
 
-Each rate change ends a round. Reading at least 75% of groups makes it dense. After `promoteAfter` consecutive dense rounds with low update costs, TwigJS can build an index. At least half the groups must have tables. The domain span can't exceed 65,536 and there can be at most four boundaries per group on average.
+Each rate change ends a round. Reading at least 75% of groups makes it dense. After `promoteAfter` consecutive dense rounds with low update costs, TwigJS can build an index. At least half the groups must have tables, with at most four boundaries per group on average.
 
 Eight consecutive sparse rounds drop the index. Repeated costly jumps or edits can also drop it, triggering a cooldown of 32 consecutive quiet updates.
 

@@ -1,0 +1,41 @@
+{
+  "node": "v24.24.0",
+  "arch": "x64",
+  "selector": {
+    "accepted": 80,
+    "refused": 208,
+    "wrongIfOptimized": 208,
+    "acceptedInputs": 408240,
+    "rejectedInputs": 1061424
+  },
+  "vector": {
+    "books": 3060,
+    "points": 57690,
+    "queries": 77410,
+    "explanations": 19720,
+    "boxes": 19720,
+    "stable": 6758,
+    "unstable": 12962,
+    "cornerWitnesses": 12962
+  },
+  "quant": {
+    "books": 5000,
+    "fees": 122629,
+    "deadlines": 2804,
+    "noEligible": 36843,
+    "proofs": 5000,
+    "spans": 5706,
+    "tampered": 5706,
+    "boxCandidateChecks": 141946,
+    "boxes": 47156,
+    "matrices": 1337608,
+    "hulls": 65535
+  },
+  "radius": {
+    "matrices": 16539,
+    "perturbations": 1069443,
+    "exhaustive": 1539,
+    "independentBoxes": 24000,
+    "boundaryBoxes": 1352
+  }
+}

@@ -75,6 +75,8 @@ function evaluate(v: number[], point: number[]) {
 }
 
 function quotient(slack: number, slope: number) {
+  // Tied scores can subtract to -0. A distance is always nonnegative.
+  if (slack === 0) return 0;
   const q = Math.floor(slack / slope);
   return q * slope > slack ? q - 1 : q;
 }
@@ -94,7 +96,9 @@ export function compileVector<R, P extends { [K in keyof P]: number }>(
   if (!keys.length || keys.length > 64) throw RangeError("expected 1 to 64 axes");
   const low: number[] = [], high: number[] = [], scale: number[] = [];
   for (const k of keys) {
-    const [l, h] = options.domain[k];
+    const range = options.domain[k];
+    if (!Array.isArray(range) || range.length !== 2) throw RangeError("invalid domain for " + k);
+    const [l, h] = range;
     if (!Number.isInteger(l) || !Number.isInteger(h) || l > h || Math.max(Math.abs(l), Math.abs(h)) > 1e9)
       throw RangeError("invalid domain for " + k);
     low.push(l); high.push(h); scale.push(Math.max(1, Math.abs(l), Math.abs(h)));
@@ -122,6 +126,9 @@ export function compileVector<R, P extends { [K in keyof P]: number }>(
     return vectors;
   }
   let inputs = coordinates(initial);
+  // A native score can enumerate keys. Reconstructing its argument in domain
+  // order can change the score even when every named coordinate is correct.
+  let nativePoint = d.kind === "unsupported" ? { ...initial } : null;
   let rows = initialRows;
   let vectors = prepare(rows);
   let scans = 0, reuses = 0, repairs = 0;
@@ -129,7 +136,7 @@ export function compileVector<R, P extends { [K in keyof P]: number }>(
   let checked: {lo: number[]; hi: number[]; winner: number} | null = null;
   function choose(p: number[]) {
     let winner = 0;
-    const state = vectors ? null : object(p);
+    const state = vectors ? null : nativePoint ?? object(p);
     const costs = new Array<number>(rows.length);
     for (let i = 0; i < rows.length; ++i) {
       costs[i] = vectors ? evaluate(vectors[i], p) : sign * score(rows[i], state!);
@@ -245,7 +252,11 @@ export function compileVector<R, P extends { [K in keyof P]: number }>(
 
   return {
     winner, stability,
-    setInputs(next) { inputs = coordinates(next); },
+    setInputs(next) {
+      const at = coordinates(next);
+      if (nativePoint) nativePoint = { ...next };
+      inputs = at;
+    },
     replace(next) {
       const prepared = prepare(next);
       rows = next; vectors = prepared; cache = null; checked = null; ++repairs;

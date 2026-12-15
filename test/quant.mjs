@@ -111,7 +111,10 @@ test('cache repairs agree with fresh fits after in-place loss changes and slope 
 })
 
 test('the quant guide and recorded rolling replay are reproducible', () => {
-  assert.deepEqual(runGuide('docs/quant.md'), [[0, 666, 'Lock half'], [667, 1500, 'Leave open'], true])
+  assert.deepEqual(runGuide('docs/quant.md'), [
+    [0, 666, 'Lock half'], [667, 1500, 'Leave open'], true, ['Lock half', 200],
+    [[3201, -1799], [1801, -699], [-1, -1]]
+  ])
   const replay = execFileSync(process.execPath, ['examples/rolling-hedge.mjs', '--json'], {encoding:'utf8'})
   assert.deepEqual(JSON.parse(replay), JSON.parse(readFileSync('results/v0.5/rolling.json', 'utf8')))
 })

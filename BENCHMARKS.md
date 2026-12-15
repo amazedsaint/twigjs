@@ -4,7 +4,67 @@ If you just need a winner, time a loop first. On the [shuttle](#robot-shuttle-re
 
 These are recorded runs. Compare methods **within a table**. Machines and workloads differ. After [setup](README.md#quick-start), use the command in each section to rerun it with your checkout.
 
-[Hedges](#hedging-a-rate-move) · [GB10](#depth-frames-on-the-gb10) · [Radio](#radio-batches) · [Shuttle](#robot-shuttle-replay) · [Earlier versions](#interval-construction-in-03)
+[Rolling fees](#rolling-fees) · [Error radius](#how-much-error-changes-a-decision) · [Large jumps](#jumping-over-empty-ranges) · [Hedges](#hedging-a-rate-move) · [GB10](#depth-frames-on-the-gb10) · [Radio](#radio-batches) · [Shuttle](#robot-shuttle-replay) · [Earlier versions](#interval-construction-in-03)
+
+## Rolling fees
+
+[The 2025 Treasury replay](docs/quant.md#what-held-up-the-next-day) uses nine hedges and the last 60 moves. Each session starts empty. It prices the initial window, makes 187 updates and writes every answer. For a single fee the fastest method just tracks each row’s worst gap at $25.
+
+| Work for 188 windows | Rebuild each time | Rolling SDK | Rolling SDK with proof checks | Handwritten sweep | Fixed fee specialist |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Treasury, one fee | 10.26 ms | 1.42 ms | n/a | 0.34 ms | **0.10 ms** |
+| Treasury, 1,501 fees | 9.86 ms | 1.48 ms | 7.91 ms | **0.42 ms** | n/a |
+| Synthetic trend, 1,501 fees | 6.90 ms | 3.35 ms | 9.57 ms | **2.28 ms** | n/a |
+
+On historical moves the rolling SDK built 21 schedules instead of 188. On the trend every update set a new extreme and forced a build. Full verification then cost more than rebuilding. Each proof check reads the complete window.
+
+The sweep stores a maximum per action pair, rescans on expiration and copies the previous answers when all maxima hold. Both specialists know the costs fit in signed 32 bits. The SDK checks bounds and retains witnesses. The rebuild column uses a fresh `compileRegret` on a rolling loss table. All methods pay for pricing. We exclude CSV loading and the separate direct comparison of all 282,188 answers per full grid replay.
+
+`npm run bench:rolling` · [Source](bench/rolling.mjs) · [Samples](results/v0.6/rolling.json)
+
+## How much error changes a decision?
+
+Median µs to find the [exact integer radius](docs/quant-math.md#the-first-error-that-can-change-the-decision) and return a matrix that breaks the decision one tick later. Lower is better.
+
+| Matrix | Bisect with `checkRegretBox` | Specialized bisection | `regretRadius` |
+| --- | ---: | ---: | ---: |
+| Invoice, 3 × 2 | 4.91 | 1.30 | **0.51** |
+| Treasury, 9 × 248 | 1,661.15 | 228.34 | **163.75** |
+| Synthetic, 64 × 128 | 10,102.53 | 1,577.26 | **651.10** |
+
+The specialized search uses the same inequalities as the formula and avoids allocating boxes. The direct method takes the minimum across rivals in one pass. These are costs per matrix after pricing. The benchmark checks returned winners and replays the counterexamples.
+
+`npm run bench:radius` · [Source](bench/radius.mjs) · [Samples](results/v0.6/radius.json)
+
+## Jumping over empty ranges
+
+A slider moves one tick at a time. Typing a quantity into a form can cross thousands of empty ticks. [The planner](docs/planner.md) can now jump straight to the destination in event mode and use sparse buckets on wide domains.
+
+| Trace | Plain scan | Shared interval | Old auto | New auto | Old events | New events |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 jumps, width 1,000,000 | 0.06 | 0.11 | 1.03 | 0.84 | 77.91 | 1.22 |
+| 256 jumps, width 32,768 | 0.63 | 2.20 | 1.72 | 1.24 | 27.09 | 2.33 |
+| 2,048 steps, width 4,096 | 14.00 | 11.49 | 15.48 | 15.02 | 5.47 | 5.48 |
+| 4,096 steps, width 1,000,000 | 10.42 | 0.18 | 12.02 | 3.57 | 13.78 | 2.68 |
+| 256 jumps, 512 rows per group | 2.02 | 12.75 | 6.64 | 7.64 | 34.53 | 10.73 |
+
+Median ms for each synthetic session including discovery, three bid-list replacements and all writes. The handwritten method finds one interval shared by every group. It wins on the wide walk. `auto` was slower than the previous release on the 512-row jump trace. Large jumps alone are a poor reason to use TwigJS.
+
+`npm run bench:jumps` · [Source](bench/jumps.mjs) · [Samples including forced modes](results/v0.6/jumps.json)
+
+To compare against [the previous revision](https://github.com/amazedsaint/twigjs/commit/b4a7d2f213d222ffab5a78e4179d1a80621c9eca), run
+
+```sh
+git worktree add --detach ../twigjs-05 b4a7d2f213d222ffab5a78e4179d1a80621c9eca
+(cd ../twigjs-05 && npm ci && npm run build)
+npm run bench:jumps -- ../twigjs-05/dist/index.js
+```
+
+### Reproducing the 0.6 checks
+
+We ran the comparisons above with Node 24.24.0 on shared Linux x64, using type stripping. We rotated or shuffled method order and kept 15 timed trials after five warmups (six for the radius). Each method starts with the same inputs. Imports and test data generation are outside the timer. Small differences can vary across runs.
+
+Run `npm run audit:math` after building to repeat the [larger checks](scripts/audit.mjs). These include all 65,535 nonempty subsets of a 4 × 4 shock grid, a BigInt comparison for 5,000 hedge menus and 1,069,443 perturbations of small loss matrices. The [counts](results/v0.6/audit.json) include parser and vector checks. These are finite test cases. See the [derivations](docs/quant-math.md) for the general claims.
 
 ## Hedging a rate move
 
