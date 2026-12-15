@@ -14,12 +14,14 @@ for (const dir of ['examples/playground', 'dist']) {
     if (type) assets.set('/' + dir + '/' + name, { type, body: readFileSync(new URL(name, path)) })
   }
 }
-// Serve only this pinned data file from the examples/data directory.
-const penguins = '/examples/data/penguins.csv'
-assets.set(penguins, {
-  type: 'text/csv; charset=utf-8',
-  body: readFileSync(new URL('..' + penguins, import.meta.url))
-})
+// Allow only the public fixtures needed by the playgrounds.
+for (const file of ['penguins.csv', 'shuttle.csv', 'mujoco.csv']) {
+  const path = '/examples/data/' + file
+  assets.set(path, {
+    type: 'text/csv; charset=utf-8',
+    body: readFileSync(new URL('..' + path, import.meta.url))
+  })
+}
 const port = Number(process.env.PORT || 8080)
 createServer((req, res) => {
   const path = req.url.split('?')[0]

@@ -43,4 +43,10 @@ jobs:
             grep -Fq 'id="changes">1 of 121<' "$RUNNER_TEMP/birds.html"
             grep -Fq 'id="winner">Adelie<' "$RUNNER_TEMP/birds.html"
             grep -Fq 'id="selection">43.2 mm × 19.0 mm<' "$RUNNER_TEMP/birds.html"
+            timeout 45s google-chrome --headless --disable-gpu --disable-background-networking \
+              --user-data-dir="$(mktemp -d)" --window-size="$width,940" \
+              --virtual-time-budget=3500 --dump-dom http://127.0.0.1:8080/examples/playground/shuttle.html > "$RUNNER_TEMP/shuttle.html"
+            grep -Fq 'id="winner">90<' "$RUNNER_TEMP/shuttle.html"
+            grep -Fq 'id="total">210.371 s<' "$RUNNER_TEMP/shuttle.html"
+            grep -Fq 'id="interval">47–48 heavy sets<' "$RUNNER_TEMP/shuttle.html"
           done

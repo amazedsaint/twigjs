@@ -94,6 +94,8 @@ The ninth reading pushes the raw batch into a second slot. At thirteen, both for
 
 ## Using measurements from your own devices
 
+The [processor guide](processors.md) walks through the code for the image worker and the warehouse scanner.
+
 **An image worker.** In [the thumbnail example](../examples/gpu-batch.ts), an idle GPU saves 150 µs per image after transfers. Its 2,400 µs setup cancels those savings at 16 images. With 3,000 µs of work ahead of you, it takes 36 images just to tie. Measure the time until pixels are available to the caller. Stopping the timer when the GPU accepts the job leaves most of the work out.
 
 **A battery-powered sensor.** [The sleep example](../examples/sensor-sleep.ts) first removes any mode that wakes too slowly for a switch interrupt. With a 1 ms deadline, deep sleep saves energy for gaps longer than 100 ms. With a 200 µs deadline its 800 µs wake time disqualifies it, however long you expect to sleep. During a 250 ms gap, standby uses 55 µJ. Deep sleep would use 28 µJ. Use the board's own wake measurements and include entry and exit energy.

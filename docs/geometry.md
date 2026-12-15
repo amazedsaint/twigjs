@@ -56,7 +56,7 @@ A normal `winner()` call can use a cheaper inner cube. It never treats separate 
 
 ## Checking an asymmetric box
 
-The [scanner in the README](../README.md) starts at 24 ms of network delay and 8 ms of queue time. Its operating limits are 20–29 ms on the network and 7–10 ms in the queue. At the slowest corner, remote processing takes $9+29+10=48$ ms. That ties the device, and the remote row comes first. Extend the queue limit by a millisecond and `stability` returns the corner $(29,11)$ where the device wins.
+The [warehouse scanner](processors.md) starts at 24 ms of network delay and 8 ms of queue time. Its operating limits are 20–29 ms on the network and 7–10 ms in the queue. At the slowest corner, remote processing takes $9+29+10=48$ ms. That ties the device, and the remote row comes first. Extend the queue limit by a millisecond and `stability` returns the corner $(29,11)$ where the device wins.
 
 For each rival $j$, look at the difference between the current winner's cost and the rival's. It is affine, so its maximum over the box is
 

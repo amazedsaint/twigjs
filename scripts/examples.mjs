@@ -1,8 +1,8 @@
 import { readdirSync } from 'node:fs'
 
 const cases = new Map([
+  ['robotics', ['robot-shuttle.mjs', 'robot-overshoot.mjs', 'robot-picking.ts', 'robot-inspection.ts']],
   ['biology', ['penguin-review.mjs', 'bird-survey.ts']],
-  ['robotics', ['robot-picking.ts', 'robot-inspection.ts']],
   ['simulations', ['simulation-checkpoints.ts', 'simulation-events.ts']],
   ['web', ['search-index.ts', 'dashboard-refresh.ts']],
   ['business', ['inventory-order.ts', 'order-fulfillment.ts']]

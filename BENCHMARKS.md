@@ -1,5 +1,23 @@
 # TwigJS benchmarks
 
+## Robot shuttle replay
+
+For the [shuttle](docs/robotics.md), a plain scan is the fastest way to get a winner on this trace. Run `node bench/shuttle.mjs` after building.
+
+| Method | Median time per 404 reads |
+| --- | ---: |
+| Scan eleven gains on each read | 6.35 µs |
+| Build and read a 101-entry lookup table for each set of timings | 6.57 µs |
+| TwigJS 0.3 with the default planner | 21.63 µs |
+
+All methods start with the same four sets of rows from Isaac Lab. They read the 101 possible mixes once in order on each set. The direct scan visits every row each time. The lookup table fits into 101 bytes and gets rebuilt on every edit. TwigJS starts with a fresh `compileScore` handle in every session. The clock includes discovery, all three replacements and any interval construction. Each method writes every answer to a preallocated buffer. We compare all the outputs after timing.
+
+These are decision costs only. Simulation and CSV aggregation are shared upstream work. This benchmark excludes rendering and the extra comparisons the playground uses to show a runner-up. A UI that needs the entire schedule can request it explicitly. This test measures ordinary winner reads.
+
+We used Node 22.23.4 on Linux arm64 on a DGX Spark. Each trial averaged 512 sessions. The table gives the median of 15 trials after six warmup batches, rotating method order. The Spark was shared with other work.
+
+[Benchmark code](bench/shuttle.mjs) · [Every timed sample](results/v0.3/shuttle.json)
+
 ## Interval construction in 0.3
 
 The expensive case used to be a list where almost every row wins somewhere. The old builder could scan all the rows again for each new winner. The [new builder](src/regions.ts) starts with scans and switches to a sorted lower hull when the list of winners keeps growing.

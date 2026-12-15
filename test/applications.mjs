@@ -6,7 +6,9 @@ import { spawnSync } from 'node:child_process'
 // facing results pinned here so a changed fixture prompts a documentation review.
 const cases = {
   biology: ['Checked 14399 points', '6 hours, weight 3–12: Reeds + Fen', '5 hours, weight 1–3: Lake + Hill'],
-  robotics: ['East 51 s', 'West 50 s', 'Extra travel for the shift: 92 m'],
+  robotics: ['Both engines agree on 403 of 404 choices.', '367 PhysX choices hold',
+    'Its peak sampled overshoot is 34.607 mm.', '10 mm limit: 0–40 heavy sets → 110, 41–100 heavy sets → 120',
+    'East 51 s', 'West 50 s', 'Extra travel for the shift: 92 m'],
   simulations: ['11–40 seeks: Save every 60 frames.', '41–240 seeks: Save every 30 frames.',
     'Cart due at 27 s. Labels run out at 26 s.'],
   web: ['The index wins from filter 6.', 'The index wins from filter 5.',

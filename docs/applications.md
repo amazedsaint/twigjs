@@ -1,10 +1,55 @@
-# Ten worked examples
+# Twelve worked examples
 
-Start by deciding what changes between calls. The [dashboard](#web-apps) passes the number of edits to `setRate`. The [warehouse planner](#robotics) passes two waits to `setInputs`. When a dock gets booked, the options themselves change, so the planner calls `replace`.
+From a built checkout, run `npm run cases` for everything. Use `npm run cases -- robotics` to start with the shuttle. Other choices are `biology`, `web`, `simulations` and `business`.
 
-From a built checkout, run `npm run cases` for everything. For one section, run `npm run cases -- web` or substitute `biology`, `robotics`, `simulations` or `business`.
+Each script checks the result a second way. The shuttle examples use simulated trajectories, and the penguin audit uses published field observations. The remaining examples use constructed inputs. See the [benchmarks](../BENCHMARKS.md) for SDK runtime measurements.
 
-Each script checks the result a second way over its stated range. The penguin records are field observations. Other inputs, including timing estimates, are illustrative. For SDK runtime measurements, see the [benchmarks](../BENCHMARKS.md).
+## Robotics
+
+### Selecting one controller for the whole shift
+
+[Shuttle controller](../examples/robot-shuttle.mjs) · [Interactive replay](http://127.0.0.1:8080/examples/playground/shuttle.html)
+
+We can count tomorrow's heavy jobs before the shift starts. The [shuttle experiment](robotics.md) uses `compileScore` to compare eleven damping gains using measured settling times from Isaac Lab and MuJoCo. At 240 Hz on the shorter set of moves, gain 90 wins at exactly 47 and 48 heavy sets per hundred. The program checks the complete schedule by summing the individual moves, then tests how much a one-tick timing error can change the decision.
+
+### Screening out excessive overshoot
+
+[Overshoot limit](../examples/robot-overshoot.mjs)
+
+The quickest profile at 47 heavy sets overshot by 34.607 mm. The script applies a peak overshoot requirement to every move at both masses, then passes the surviving rows to `replace`. With a 10 mm limit, gain 110 wins through 40 heavy sets. At 41, gain 120 takes over. A 2 mm limit leaves gain 120 fastest at every mix. The [README](../README.md) shows the selector and its inputs.
+
+### Routing a tote to packing
+
+[Warehouse trip planner](../examples/robot-picking.ts)
+
+A warehouse robot has a choice of routes to packing. East takes the lift. West crosses the same busy aisle twice. A bypass takes 65 seconds.
+
+We sum the fixed legs once and count how often each wait appears in the trip log. With lift wait $L$ and the same wait $C$ at each crossing, the route times in seconds are
+
+$$T_E=39+L,\qquad T_W=42+2C,\qquad T_B=65.$$
+
+For a live estimate, pass the current waits to `pick.setInputs`. For a dispatch rule that can cover several estimates, check the entire range with `pick.stability({ lift: [8, 11], crossing: [4, 8] })`.
+
+East takes at most 50 seconds in that range and West takes at least 50. East comes first in the route list, so it wins all 20 pairs, including the tie. Raise the lift limit to 12 seconds. Only $(L,C)=(12,4)$ changes the answer. West takes 50 seconds and East takes 51.
+
+The independent check replays each leg for all 861 integer wait pairs in $[0,40]\times[0,20]$. If the two aisle waits can differ, give each its own input. Multiplying a single wait by two assumes they move together.
+
+### Reassigning an inspection robot when a dock gets booked
+
+[Rail inspection schedule](../examples/robot-inspection.ts)
+
+A robot returns to its dock after every job. Eight stops are already booked, with $n$ more at the 117 m mark. For a dock at $d$, each visit to $s$ adds $2|s-d|$ meters. Store the distance for the scheduled stops in `booked` and one extra round trip in `perExtra`.
+
+| Dock position | Total travel in meters | Wins with every dock available |
+| --- | ---: | ---: |
+| 0 m | $352+234n$ | 0–1 extra jobs |
+| 40 m | $460+154n$ | 2–5 |
+| 80 m | $932+74n$ | 6–9 |
+| 120 m | $1568+6n$ | 10–24 |
+
+With eight extra jobs, the 80 m dock gives 1,524 m. When another team books it, `shift.replace(0, remaining)` installs the shorter list. **The winning index is still 2.** It now points to the 120 m dock, which adds 92 m. Resolve the index against the list you just passed in.
+
+The check reconstructs the outbound and return legs for every workload from 0 to 24 extra jobs. It compares the complete schedule before and after the booking.
 
 ## Biology
 
@@ -55,41 +100,6 @@ The planner takes the union of each pair of checklists once. It passes two lists
 With six hours available, eight pairs fit. Grove and Lake score $11+w$. Reeds and Fen score $5+4w$. At $w=2$ four pairs tie at 13 and Grove and Lake come first in the list. At $w=3$ Reeds and Fen win with 17. With five hours, neither pair fits. Lake and Hill win through weight 3 and Fen and Hill take over at 4.
 
 The verifier looks up each species ID on both checklists for every feasible pair. It checks `intervals` and `winner` for weights 1 through 12 under both budgets.
-
-## Robotics
-
-### Routing a tote to packing
-
-[Warehouse trip planner](../examples/robot-picking.ts)
-
-A warehouse robot has a choice of routes to packing. East takes the lift. West crosses the same busy aisle twice. A bypass takes 65 seconds.
-
-We sum the fixed legs once and count how often each wait appears in the trip log. With lift wait $L$ and the same wait $C$ at each crossing, the route times in seconds are
-
-$$T_E=39+L,\qquad T_W=42+2C,\qquad T_B=65.$$
-
-For a live estimate, pass the current waits to `pick.setInputs`. For a dispatch rule that can cover several estimates, check the entire range with `pick.stability({ lift: [8, 11], crossing: [4, 8] })`.
-
-East takes at most 50 seconds in that range and West takes at least 50. East comes first in the route list, so it wins all 20 pairs, including the tie. Raise the lift limit to 12 seconds. Only $(L,C)=(12,4)$ changes the answer. West takes 50 seconds and East takes 51.
-
-The independent check replays each leg for all 861 integer wait pairs in $[0,40]\times[0,20]$. If the two aisle waits can differ, give each its own input. Multiplying a single wait by two assumes they move together.
-
-### Reassigning an inspection robot when a dock gets booked
-
-[Rail inspection schedule](../examples/robot-inspection.ts)
-
-A robot returns to its dock after every job. Eight stops are already booked, with $n$ more at the 117 m mark. For a dock at $d$, each visit to $s$ adds $2|s-d|$ meters. Store the distance for the scheduled stops in `booked` and one extra round trip in `perExtra`.
-
-| Dock position | Total travel in meters | Wins with every dock available |
-| --- | ---: | ---: |
-| 0 m | $352+234n$ | 0–1 extra jobs |
-| 40 m | $460+154n$ | 2–5 |
-| 80 m | $932+74n$ | 6–9 |
-| 120 m | $1568+6n$ | 10–24 |
-
-With eight extra jobs, the 80 m dock gives 1,524 m. When another team books it, `shift.replace(0, remaining)` installs the shorter list. **The winning index is still 2.** It now points to the 120 m dock, which adds 92 m. Resolve the index against the list you just passed in.
-
-The check reconstructs the outbound and return legs for every workload from 0 to 24 extra jobs. It compares the complete schedule before and after the booking.
 
 ## Simulations
 

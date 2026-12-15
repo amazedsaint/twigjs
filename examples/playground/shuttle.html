@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tuning a warehouse shuttle · TwigJS</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./shuttle.css">
+  <link rel="icon" href="data:,">
+  <script type="module" src="./shuttle.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="30" height="30" fill="none" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M7 28L21 5M13 18l11-2M13 18L8 8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="21" cy="5" r="4"/><circle cx="24" cy="16" r="4"/><circle cx="8" cy="8" r="4"/>
+      </svg>
+      TwigJS
+    </div>
+    <span>Decision playground</span>
+    <button type="button" id="reset" disabled>Reset example</button>
+  </header>
+  <main>
+    <h1>Tuning a warehouse shuttle</h1>
+    <p class="lead">Pick one damping gain for 100 sets of shuttle moves. A light set moves 2 kg and a heavy
+      set moves 6 kg. In each set, the carriage starts from rest once for each distance below.</p>
+    <p id="loading" role="status">Loading the simulation results…</p>
+    <div id="panel" hidden>
+      <section class="workspace" aria-label="Replay a shift">
+        <div class="plot">
+          <div class="settings">
+            <label>Travel per move
+              <select id="offset">
+                <option value="0">200 / 400 / 600 mm</option>
+                <option value="50">250 / 450 / 650 mm</option>
+              </select>
+            </label>
+            <label>Step rate
+              <select id="hz">
+                <option value="240">240 Hz</option>
+                <option value="480">480 Hz</option>
+              </select>
+            </label>
+          </div>
+          <div class="top">
+            <label for="rate">Heavy sets</label>
+            <span class="rate-value"><output id="heavyCount" for="rate"></output> / 100</span>
+          </div>
+          <input id="rate" type="range" min="0" max="100" step="1" value="47">
+          <div class="range-labels" aria-hidden="true"><span>All 2 kg</span><span>All 6 kg</span></div>
+
+          <div class="band headings"><span>Gain</span><span>Winning range</span><span>Heavy sets</span></div>
+          <div id="bands" role="group" aria-label="Select a winning range"></div>
+          <p class="caption">Pick a row to jump into its range. The dot marks your shift. Only gains that win at least once appear here.</p>
+        </div>
+        <div class="answer" aria-live="polite" aria-atomic="true">
+          <div>
+            <div class="eyebrow">Fastest gain in PhysX</div>
+            <div class="gain"><strong id="winner"></strong> N·s/m</div>
+          </div>
+          <div class="explanation">
+            <div class="eyebrow">Total settling time</div>
+            <div id="total"></div>
+            <p id="gap"></p>
+          </div>
+          <div>
+            <div class="eyebrow">Same gain wins for</div>
+            <div id="interval"></div>
+            <button type="button" id="jump"></button>
+          </div>
+        </div>
+      </section>
+      <section class="compare" aria-label="Compare simulators">
+        <div aria-live="polite">
+          <strong id="comparison"></strong>
+          <p id="margin"></p>
+        </div>
+        <button id="disagreement" type="button">Show the disagreement</button>
+      </section>
+      <h2>How the time adds up</h2>
+      <p id="math"></p>
+      <p id="sensitivity"></p>
+      <p id="overshoot"></p>
+      <p class="caption note">The chart uses Isaac Lab with PhysX. The comparison uses the same task in MuJoCo.
+        A move settles when the carriage stays within
+        1 mm of its target at a speed of at most 10 mm/s through the end of the 3 s run, for at least 0.1 s.
+        The total excludes loading and return trips. The lower gain wins a tie.</p>
+      <details>
+        <summary>See the score TwigJS compiled</summary>
+        <pre><code id="source"></code></pre>
+        <p>Dragging the slider calls <code>setRate</code>. Choosing different runs replaces the timing rows
+          with <code>replace</code>. The bars come from <code>intervals(0)</code>.</p>
+        <p id="counts"></p>
+      </details>
+      <p><a href="../data/shuttle.csv" download>PhysX moves (CSV)</a> · <a href="../data/mujoco.csv" download>MuJoCo moves (CSV)</a></p>
+    </div>
+  </main>
+</body>
+</html>
