@@ -1,45 +1,69 @@
-# What TwigJS discovers
+# Why didn't TwigJS find a range?
 
-The recognizer reads the JavaScript representation of a TypeScript function after the host erases its types. It obtains this with `Function.prototype.toString.call(fn)` and parses an expression with Acorn. Discovery does not call the function, sample its output, evaluate generated source or read lexical scope. Bundling that rewrites the shape of the function can disable discovery. Prefer a modern compilation target.
+A gym offers day passes at $8 a visit or a monthly membership for $56. At seven visits the bill is the same. A signup page might say “Stick with day passes until your eighth visit.”
 
-## Whole-function discovery
-
-The recognizer infers the optimization direction, row fields and arithmetic from ordinary code such as the following.
+That word *eighth* depends on one character in the code.
 
 ```ts
-type Bid = { base: number; weight: number; discount: number };
+import { compile, discover } from '@twigjs/decision'
 
-function cheapest(rows: readonly Bid[], rate: number) {
-  const cost = (p: Bid) => p.base - p.discount + p.weight * rate;
-  let best = 0;
-  let price = cost(rows[0]);
-  for (let i = 1; i < rows.length; i++) {
-    const next = cost(rows[i]);
+type Plan = { monthly: number, perVisit: number }
+const plans = [
+  { monthly: 0, perVisit: 800 },
+  { monthly: 5600, perVisit: 0 }
+]
+
+function cheapest(plans: readonly Plan[], visits: number) {
+  const cost = (p: Plan) => p.monthly + p.perVisit * visits
+  let best = 0
+  let price = cost(plans[0])
+  for (let i = 1; i < plans.length; i++) {
+    const next = cost(plans[i])
     if (next < price) {
-      best = i;
-      price = next;
+      best = i
+      price = next
     }
   }
-  return best;
+  return best
 }
+
+console.log(discover(cheapest).kind)          // 'min'
+const gym = compile(cheapest, [plans], 7, { domain: [0, 31] })
+console.log(gym.explain(0).above)             // { rate: 8, winner: 1 }
 ```
 
-The cache is optional. The comparison can instead read `cost(rows[best])` directly. Both sides may inline their arithmetic. An index-returning arrow reducer is also recognized.
+Change `<` to `<=`. Now the membership wins at seven visits because it comes last. TwigJS only builds intervals for comparisons that keep the first row on a tie. It runs the revised function as written, so `gym.winner(0)` returns 1 and the bounds in `gym.explain(0)` are null. If that's the tie rule you want, keep it.
+
+## Check the code, then the numbers
+
+Run `discover(cheapest)` to inspect the function without calling it. For a score alone, use `discoverScore(score, 'min')` or `discoverScore(score, 'max')`.
+
+| What you see | What to check |
+| --- | --- |
+| `kind: 'unsupported'` | Read `reason`. A call to a helper defined outside the function is enough to prevent recognition. |
+| `stats().recognized` is true but `stats().built` is zero | In auto mode, the group may still be using the original loop. Call `explain(0)` to try building the first group now. The `direct` strategy always skips that work. |
+| `explain(0).lo` is null and `stats().declined` went up | Check for fractional fields and large intermediate values. A group with more than 4,096 rows also takes the original path. See [the numeric limits](api.md#data-contract). |
+| It works in development and fails to match in production | Run `discover` on the bundled function. To see what the parser sees, print `Function.prototype.toString.call(cheapest)` in that build. |
+
+The [money example](../examples/exact-money.ts) shows why checking the data matters. JavaScript treats `0.10 + 0.20` as slightly larger than `0.30`. Switching to whole cents changes which row wins that comparison. Choose units and rounding rules in the application.
+
+## Which functions match?
+
+The loop above starts with row zero and checks each remaining row once. You can skip the `price` variable and compare `cost(plans[i]) < cost(plans[best])` directly. The parser checks that the two sides use the same arithmetic on their respective rows. Use `>` for a maximum.
+
+If your code uses `reduce`, keep the index as the accumulator. This version makes the same choice as the original gym loop.
 
 ```ts
-const cheapest = (rows: readonly Bid[], x: number) =>
-  rows.reduce((w, r, i) =>
-    r.base + r.weight * x < rows[w].base + rows[w].weight * x ? i : w, 0);
+const cheapestByIndex = (plans: readonly Plan[], visits: number) =>
+  plans.reduce((best, plan, i) =>
+    plan.monthly + plan.perVisit * visits <
+    plans[best].monthly + plans[best].perVisit * visits ? i : best, 0)
 ```
 
-The loop starts at one, visits each remaining index once, and replaces the incumbent only on strict improvement. The reducer additionally compares the first row with itself. In both cases induction gives the first winning index on ties. Swapping the comparison operands or using `>` changes the inferred direction. The parser checks row provenance and requires structurally identical arithmetic after substituting each side's row and expanding local constants.
+See [the rail pass example](../examples/rail-pass.ts) for a complete program that walks the winning ranges one by one.
 
-## Score-only discovery
+For a score, TwigJS reads fields such as `plan.monthly` and supports local constants, safe integer literals and arithmetic with `+`, `-` and `*`. Each product can have only one factor that depends on a changing input. For example, `plan.perVisit * visits` works. Multiplying by `visits` again doesn't. With [several inputs](geometry.md), multiplying two changing coordinates also falls outside the supported syntax.
 
-When given a two-argument score function and a direction, `discoverScore` derives the score expression only. The caller supplies the reduction semantics. This is a weaker claim than discovering the whole loop. Both modes require a score that depends on a row field. Supported expressions combine dot-accessed fields with safe integer literals and one scalar parameter. A product can have at most one factor depending on the scalar. This permits `r.qty * (r.base + x)`. A product like `x * x` fails recognition. The recognizer preserves the original grouping of arithmetic for subsequent checks.
+TwigJS uses Acorn to parse the JavaScript that remains after TypeScript removes the types. It can't inspect closed-over values. It rejects dynamic property names and arbitrary calls. The parser caps source length at 65,536 UTF-16 code units and expanded score expressions at 1,024 nodes.
 
-## Scope of the guarantee
-
-The parser establishes a syntactic property. The runtime still has to validate the actual data, including safe integer intermediates throughout its rate domain. The contract requires nonempty dense arrays of plain numeric data records, ordinary array methods, unmodified intrinsics and no getters or proxies. Functions and inputs must be trusted. A fallback that executes the original code will execute its effects.
-
-Closures, dynamic keys, non-strict tie replacement and arbitrary calls are outside the supported grammar. Transformations that introduce alternative control flow can also cause rejection. The reader refuses source strings over 65,536 UTF-16 code units and limits binary-expression expansion. Unsupported cases return a reason. Lack of recognition does not imply that no optimization exists.
+Use trusted, pure functions and immutable plain data. TwigJS can call your function on a fallback, and it can skip the call on a cache hit. Keep effects such as logging a purchase outside the selector.

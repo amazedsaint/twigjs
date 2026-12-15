@@ -1,43 +1,40 @@
-# Try a decision you can check by hand
+# Pick a question
 
-Start with [cloud-hours.ts](cloud-hours.ts). A server costs 18 cents an hour on demand. A reserved server costs $64 a month plus 2 cents an hour. At 400 hours either one costs $72. Which one does the code pick? The first row wins. Swapping the rows moves the switch by one hour and trips the example’s check.
+Each file runs on its own. The prices are made up so you can change a number and check the answer by hand.
 
-From the repo root, use Node 22.18 or newer. Build once, then run any file directly.
+From the repository root, run `npm ci` and `npm run build` once with Node 22.18+ or Node 24. Then try `node examples/walk-or-bus.ts`, or use `npm run examples` to run everything. Some scripts deliberately fail if you change the inputs without updating the expected answer.
 
-```sh
-npm ci
-npm run build
-node examples/cloud-hours.ts
-```
+## Start with your commute
 
-The scripts use made-up data and run locally. Most include a check against the expected answer. When experimenting, update the check to match your prediction. You can also serve the repo root with `python3 -m http.server 8000 --bind 127.0.0.1` after the build. Open [the playground](http://127.0.0.1:8000/examples/playground/index.html) to try changes in the browser.
-
-## Where does the answer change?
-
-| Example | Try this |
+| Example | Something to try |
 | --- | --- |
-| [Cloud hours](cloud-hours.ts) | Lower the monthly fee from 6,400 cents and predict the new break-even hour before updating the check. The local scoring helper is part of the ordinary loop. |
-| [Rail pass](rail-pass.ts) | Use `reduce` to compare monthly fares in cents. Follow `above.rate` to print the whole guide in just a few lookups. |
-| [Video quality](video-quality.ts) | Raise the penalty in quality points per MB. The compact preview wins from 4 through 10. This example maximizes a score. |
-| [Gallery layout](gallery.ts) | Change a layout's ideal width in pixels. The script checks the result against the original distance at every width from 320 through 1,800. |
-| [Dispatch](dispatch.ts) | Move two inputs at once. A limit computed with one input held fixed may stop being valid when both move. |
+| [Walk or wait for the bus?](walk-or-bus.ts) | The display changes from a 7-minute wait to 8. Both routes now take 23 minutes. Reverse the route order to give the bus the tie. |
+| [Train or airport parking?](airport.ts) | Change the parking quote from $12 to $13 a day. Does a third traveler still make driving cheaper on a four-day trip? |
+| [Which rail pass?](rail-pass.ts) | A discount card makes sense from the 13th ride through the 32nd. Follow `above.rate` to build a fare guide without checking every ride count. |
+| [Which delivery route?](dispatch.ts) | Move both rates together. A change of two in each direction keeps the same route, while a change of three can reverse it. |
 
-The gallery example uses a small bit of algebra. The squared distance from a layout's ideal width includes a common term, the square of the available width. We remove that term ourselves because it adds the same amount to every score. TwigJS can then discover the intervals from the simpler expression.
+## Before you pay
 
-## What happens when the data changes?
-
-| Example | Try this |
+| Example | What to look for |
 | --- | --- |
-| [Freight quotes](demo.ts) | Read the expression that TwigJS recovered. Change the first supplier's fixed fee in cents and watch the next switch move. |
-| [Print shops](print-shops.ts) | Compare setup fees and per-copy prices in cents. Replace one paper size's quotes, then check both sizes. |
-| [Shipping tiers](shipping-tiers.ts) | Compare a 5 kg box with a 6 kg box. A handling fee changes at the boundary, so each tier gets its own domain. |
-| [Table activity](activity.ts) | Change how many products are visible as the order quantity rises. The script logs changes in the planner's behavior and checks each visible quote independently. |
-| [Render queue](bulk.ts) | Reuse a buffer for 120 clips and take a separate snapshot before changing the frame count. |
+| [After-school care](after-school.ts) | You booked 13 afternoons and a grandparent can cover one. Check how much the monthly plan saves now. Then try next term's price. |
+| [Grocery delivery](groceries.ts) | At $45.99, adding the $4 jar still leaves you a penny short of free delivery. Check what happens at $46 and again at $50. The original checkout function handles this rule. |
+| [School fundraiser](print-shops.ts) | The press raises its setup fee for flyers. Update the flyers while keeping the poster quotes. |
+| [Postage](shipping-tiers.ts) | Add a book to a 5 kg box. At 6 kg the courier charges a handling fee, so the script uses a separate set of quotes for heavier parcels. |
+| [Freight discount](demo.ts) | Run `npm run play` and open [the calculator](http://127.0.0.1:8080/) to see why a $3 discount moves the switch from $3.01 to $4.51 per kilogram. |
+| [Cloud hosting](cloud-hours.ts) | At 400 hours, both servers cost $72. Lower the monthly reservation fee and predict the first hour at which the reservation wins. |
 
-A group is one list of alternatives. The winner is an index into that list. Use a fresh array with `replace` whenever the terms change. If the user also needs the total price, compute it at the current input even when the winning index stays the same.
+## Building a screen that responds to changes
 
-## Two ways to stay on the original code
+| Example | What it teaches |
+| --- | --- |
+| [Photo gallery](gallery.ts) | Choose the layout closest to the window width. The script removes a squared term common to all layouts before passing the score to TwigJS. |
+| [Video previews](video-quality.ts) | On a slow connection, how much quality would you trade for a smaller download? Try the example's maximum-score rule with a higher cost per MB. |
+| [Comparison table](activity.ts) | A shopper moves from a full product list to a single detail page. Watch the planner stop maintaining a shared index when few rows are visible. |
+| [Render queue](bulk.ts) | Reuse the same output buffer for 120 clips. Save a separate snapshot before changing the frame count. |
 
-[Storage](storage.ts) rounds usage up to whole blocks and sorts the offers by cost in cents. The same vendor wins at 50 GB and 101 GB but loses at 51 GB. The selector runs as written, with no interval to report.
+## Two useful surprises
 
-[Exact money](exact-money.ts) uses a formula that TwigJS recognizes. The input in dollars still fails its integer check. Watch how the winner changes when the example models the same prices in whole cents. JavaScript gives `0.1 + 0.2` and `0.3` different values. Choosing the rounding convention belongs to the application.
+[Storage billing](storage.ts) rounds usage up to whole blocks. The same vendor wins at 50 GB and 101 GB but loses at 51 GB. You can't infer the middle of that range from the endpoints. The SDK runs the supplied function.
+
+[Dollars and cents](exact-money.ts) shows why a recognizable formula can still yield no interval. In JavaScript, `0.10 + 0.20` is slightly larger than `0.30`. Whole cents produce a tie. Decide on your rounding policy before converting the data.

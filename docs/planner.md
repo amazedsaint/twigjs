@@ -1,40 +1,65 @@
-# Reading one winner or a whole screen
+# One quote or the whole table?
 
-A catalog might hold 8,000 products while a shopper can see 30. Call `q.winner(i)` for those 30. A different screen, say an export preview, might need the whole catalog. For that, reuse one buffer.
+You're ordering 60 flyers for a school fundraiser. The copy shop charges 18 cents a sheet. A print shop charges $6 to set up the job, then 6 cents a sheet. For the small flyers, the print shop saves $1.20. For larger posters, its setup fee is high enough that the copy shop still wins.
+
+If a parent asks about just the flyers, call `jobs.winner(0)`. If you're updating the entire price comparison as the quantity changes, call `jobs.winners()`.
 
 ```ts
 import { compileScore } from '@twigjs/decision'
 
-type Plan = { setup: number; monthly: number }
-const groups = [
-  [{ setup: 0, monthly: 20 }, { setup: 90, monthly: 10 }],
-  [{ setup: 0, monthly: 30 }, { setup: 50, monthly: 20 }]
-]
-const q = compileScore((p: Plan, months: number) => p.setup + p.monthly * months, groups, 1)
+type Quote = { setup: number, perCopy: number }
+const flyers = [{ setup: 0, perCopy: 18 }, { setup: 600, perCopy: 6 }]
+const posters = [{ setup: 0, perCopy: 30 }, { setup: 1800, perCopy: 10 }]
+const jobs = compileScore(
+  (q: Quote, copies: number) => q.setup + q.perCopy * copies,
+  [flyers, posters], 60, { domain: [1, 500] }
+)
 
-const out = new Int32Array(groups.length)
-q.winners(out)              // [0, 0]
-q.setRate(7)
-q.winners(out)              // [0, 1]
-const snapshot = q.winners()
-q.setRate(10)
-q.winners(out)              // [1, 1]. The snapshot still holds [0, 1].
+const at60 = jobs.winners()          // [1, 0]
+const screen = new Int32Array(2)
+jobs.setRate(90)
+jobs.winners(screen)                // [1, 0]
+jobs.setRate(91)
+jobs.winners(screen)                // [1, 1]
 ```
 
-`winners(out)` returns the supplied array. It fills the first slot for each group in order and leaves any extra slots untouched. It rejects a buffer that is too small or has the wrong element type. With no argument it allocates a fresh array. A full event index lets the runtime copy a vector of current winners. Otherwise it resolves each group using the same rules as a single read. Copying all results still takes time proportional to the number of groups.
+At 90 posters either shop charges $27. The copy shop comes first, so the recommendation changes at 91. Both bills still change with each copy. Use the winning index to look up the quote and calculate the price at the new quantity.
 
-## When a plan earns its keep
+`at60` is a snapshot. The next call to `winners(screen)` overwrites the same buffer and returns it. The buffer must be an `Int32Array` with at least one slot per group. Extra slots keep their values. If every group has an event index, TwigJS copies the current winners. Otherwise it resolves each group individually. Even the copy takes time proportional to the number of groups.
 
-The default strategy starts by calling your function. After six misses on one group, TwigJS tries to work out where its winner changes. You can adjust the initial threshold with `promoteAfter`. An explicit `explain(i)` requests that work immediately. Calling `replace(i, newGroup)` discards the old boundaries for that group.
+## When the shop changes its price
 
-Groups that change again within twice their promotion threshold in rate updates get a higher threshold on the next version. It doubles up to four times the initial setting, capped at 254. A longer-lived version resets that group's threshold on replacement. The tradeoff is more calls to the original function while the runtime waits.
+The print shop raises the flyer setup fee to $9.60. At 60 copies the new total is $13.20. The copy shop still charges $10.80.
 
-When reads cover at least three quarters of the groups for several consecutive rate updates, TwigJS considers a shared index of crossings. At least half the groups must have compiled, the rate span must fit 65,536 steps and the total number of crossings must be at most four times the group count. TwigJS tracks that total as groups change.
+```ts
+jobs.replace(0, [flyers[0], { ...flyers[1], setup: 960 }])
+jobs.setRate(60)
+jobs.winners(screen)                // [0, 0]
+console.log(jobs.explain(0).above)  // { rate: 81, winner: 1 }
+```
 
-The index is useful when most rows are visible and small rate changes leave most winners alone. Eight consecutive sparse updates switch it off. The planner also watches long jumps, crossed boundaries and replacement volume. If those make updates expensive often enough, it drops the index and waits for 32 consecutive quiet updates before it starts counting dense reads toward another promotion. Each group's intervals survive that switch.
+Only the flyer quotes changed. TwigJS drops that group's old boundaries and keeps the poster calculation. Always pass a fresh array with new records for the changed offers. Mutating an existing record can leave the old answer in the cache.
 
-## Reading the counters
+Try [the print shop example](../examples/print-shops.ts) to see how a replacement works with an event index.
 
-Use `q.stats()` after replaying an actual session. A large gap between `built` and `retained` means the runtime has discarded many versions. A high `switches` count means the workload changed phases or the planner kept guessing wrong. Both can cost more than they save.
+## What auto mode watches
 
-Compare elapsed time against your original function. Include initialization and the same edits in every run. If the workload is predictable, try `pages` or `events` explicitly. A page lookup only checks the result you request. An event index visits the crossed boundaries at every rate change, even when nobody reads the result.
+By default, TwigJS starts with your function. It remembers the last requested quantity for each recognized group. Reading the same quantity repeatedly won't push the group toward compilation. On the sixth miss it tries to find every quantity where the choice changes. Set `promoteAfter` to adjust the initial threshold, or call `explain(i)` to request the intervals immediately.
+
+If you replace a group again in fewer than twice its current threshold of rate changes, TwigJS doubles the threshold for that group. It stops at four times the initial setting or 254, whichever is smaller. A longer interval between replacements resets the threshold. This trades extra calls to your original function for fewer discarded interval tables.
+
+When you read at least 75% of the groups for several consecutive updates, TwigJS considers indexing all the points where a winner changes. At least half the groups must have compiled. The domain span must be at most 65,536, and the total number of crossings must be at most four times the group count.
+
+With the index, a step from 90 to 91 only updates the groups whose winner changes there. Eight consecutive updates with less than 75% coverage switch the index off. Frequent edits or costly jumps can also switch it off. In that case the planner waits for 32 quiet updates before it starts counting dense reads again. Each group's intervals survive the switch.
+
+## What to look for in your app
+
+Run `node examples/activity.ts` after building. The [example](../examples/activity.ts) switches from a table of 80 products to one detail page. Watch `mode` change as the number of visible products falls.
+
+| Signal in `jobs.stats()` | A useful next experiment |
+| --- | --- |
+| `built` keeps climbing while `retained` stays low | Check how often your app sends replacements. If quotes expire quickly, try a higher `promoteAfter`. |
+| `switches` grows every few updates | Replay the session with `strategy: 'pages'` and then `'events'`. Pages do the lookup when you read. Events do work as the input changes, including when nobody reads. |
+| `referenceCalls` is high | Look at `recognized` and `declined` before tuning anything. [Check why a range is missing](recognition.md). |
+
+Time the original function too. Replay the same edits and reads, starting the clock before you build the controller. For a one-off order of 60 flyers, a plain comparison is probably all you need.

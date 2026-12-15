@@ -1,27 +1,40 @@
-# How far can the inputs move?
+# What counts as the nearest change?
 
-A dispatcher has two quotes. Route A travels four kilometres in six minutes. Route B charges a 32 cent fee and takes a shorter route, two kilometres in four minutes. Call the rates in cents per kilometre and cents per minute `x` and `y`.
+In [the airport example](../examples/airport.ts), the train costs $20 a person for the round trip. Driving costs $10 for gas and tolls plus $12 per day of parking. Two people traveling for five days would pay $40 to take the train or $70 to drive.
 
-| Route | Price in cents | At (6, 6) | At (8, 8) | At (9, 9) |
-| --- | --- | ---: | ---: | ---: |
-| A | 4x + 6y | 60 | 80 | 90 |
-| B | 32 + 2x + 4y | 68 | 80 | 86 |
+Try changing one thing at a time.
 
-A wins ties because it appears first. Subtract the costs and the decision comes down to one inequality.
+| Hold this fixed | The train still wins when… | Why |
+| --- | --- | --- |
+| Five parking days | Up to three people travel | Three tickets cost $60. Driving costs $70. |
+| Two travelers | You park for at least three days | Three days of parking plus the drive cost $46. Two tickets cost $40. |
 
-$$x + y \leq 16$$
+Can you use both limits at once? Try three people parking for three days. Tickets cost $60 and the car costs $46. **Each limit assumed the other number stayed put.**
 
-With one rate held at 6, the other can rise to 10. With both moving together, 8 is the limit. Combining two individual ranges into a rectangle would give the wrong answer.
+## Read the result
 
-Run `node examples/dispatch.ts` after building. [The code](../examples/dispatch.ts) gives TwigJS an ordinary score function. The SDK works out the slopes from the expression.
+Run `node examples/airport.ts` after building. At the starting point, `trip.explain()` gives these values.
 
-## What the radius means
+```js
+{
+  winner: 0,
+  radius: 0,
+  ranges: { people: [1, 3], days: [3, 14] },
+  counterexample: { inputs: { people: 3, days: 4 }, winner: 1 }
+}
+```
 
-`explain()` gives the largest integer radius for which *every* point inside the cube around the current inputs, clipped to the declared domain, keeps the same winner. It measures the largest absolute change along any axis. Choose meaningful integer units. One tick on each axis has equal weight, even when one represents a cent and the other a minute.
+The closest reversal takes one extra passenger and one fewer day. Driving wins by $2. TwigJS measures the distance by **the largest change on any one input**. Both changed by one, so the distance is one. The largest radius guaranteed to keep the train cheaper is therefore zero.
 
-- `ranges` changes one coordinate while fixing all the others.
-- `counterexample` is a closest point with a different winner. More than one can be equally close.
-- A radius of `Infinity` means the same candidate wins everywhere in the box. Unsupported scores report null for both the radius and the ranges. JSON encodes Infinity as null, so check the value before serializing it.
+Think of drawing a square on graph paper with the original trip at its center. The radius is how far you can stretch the square before it contains a point where another option wins. Ignore points outside the domain. With more inputs the same rule applies along each axis.
+
+- `ranges` tells you where the answer holds when only one input moves.
+- `counterexample` gives one of the nearest points that changes the answer. Several can be equally close.
+- A radius of `Infinity` means the same candidate wins everywhere in the box. Unsupported scores report null for both the radius and the ranges. JSON converts Infinity to null, so check before serializing.
+
+One tick on each axis counts equally. If a parking day becomes 24 hourly ticks, a different change may be nearest. Pick units that match what a person can actually adjust.
+
+For a case with more room to move, [the delivery example](../examples/dispatch.ts) starts at rates of 6 and 6. Both can rise to 8. At 9 and 9 another route wins.
 
 ## Why a corner is enough
 

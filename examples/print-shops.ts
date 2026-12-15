@@ -1,6 +1,6 @@
 import { compileScore } from '../dist/index.js'
 
-// Two poster sizes, each with its own quotes. All prices are in cents.
+// A4 flyers and A3 posters for a school fundraiser. All prices are in cents.
 const a4 = [
   { shop: 'Local', setup: 0, perCopy: 18 },
   { shop: 'Press', setup: 600, perCopy: 6 }

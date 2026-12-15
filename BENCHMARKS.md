@@ -1,8 +1,8 @@
 # When does the index earn its keep?
 
-I’d keep the original loop for a page that answers a handful of questions. For a pricing screen that stays open while customers change thousands of quotes, I'd time both versions.
+If a parent asks which shop should print 60 flyers, a loop over the quotes is hard to beat. Now picture a print shop changing its delivery rate. How much work does it take to refresh the recommendations for a thousand open orders?
 
-The long simulation used 1,024 groups of 64 bids. Each update changed the shared rate, replaced a whole group and read every winner. On the first 512 updates the plain loop was still slightly ahead. At 4,096 updates it took 581 ms, compared with 129 ms for TwigJS. A programmer who knew the formula in advance got the same answers in 60 ms with a handwritten lookup table.
+We simulated 1,024 orders with 64 bids each. At each step we changed the shared rate and replaced the bids for one order. Then we read the cheapest option for every order. At 512 updates the plain loop was still slightly ahead. At 4,096 updates it took 581 ms, compared with 129 ms for TwigJS. A programmer who knew the formula in advance got the same answers in 60 ms with a handwritten lookup table.
 
 These are synthetic CPU measurements on ARM64 Linux with Node 22.23.4, using [this source revision](https://github.com/amazedsaint/twigjs/tree/41167938e4921c1b5ae06f9579be131d39bcb87c). The longer replay is a separate experiment from the shorter cases below. Small differences vary between runs.
 
