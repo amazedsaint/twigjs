@@ -1,24 +1,46 @@
-# Why didn't TwigJS find a range?
+# Debugging a missing fare range
 
-A gym offers day passes at $8 a visit or a monthly membership for $56. At seven visits the bill is the same. A signup page might say “Stick with day passes until your eighth visit.”
+The ticket picker recommends a discount card for 12 rides, but `intervals(0)` returns `null`. You can still show the recommendation. Leave out the line that says how long the card stays cheapest.
 
-That word *eighth* depends on one character in the code.
+To find out what happened, start with the tie at 12 rides. In the [rail pass example](../examples/rail-pass.ts), single tickets cost 180 cents a ride. The card costs 1,200 cents up front plus 80 cents a ride. Both come to 2,160 cents. Which one should the picker recommend?
+
+## Check the tie rule
+
+Here's a version that gives the discount card the tie. The key line is the `<=` in the reducer.
 
 ```ts
 import { compile, discover } from '@twigjs/decision'
 
-type Plan = { monthly: number, perVisit: number }
-const plans = [
-  { monthly: 0, perVisit: 800 },
-  { monthly: 5600, perVisit: 0 }
+type Pass = { fee: number; perRide: number }
+const passes = [
+  { fee: 0, perRide: 180 },    // single tickets
+  { fee: 1200, perRide: 80 },  // discount card
+  { fee: 3800, perRide: 0 }    // unlimited
 ]
 
-function cheapest(plans: readonly Plan[], visits: number) {
-  const cost = (p: Plan) => p.monthly + p.perVisit * visits
+const preferLast = (rows: readonly Pass[], rides: number) =>
+  rows.reduce((best, pass, i) =>
+    pass.fee + pass.perRide * rides <= rows[best].fee + rows[best].perRide * rides
+      ? i : best, 0)
+
+const fares = compile(preferLast, [passes], 12, { domain: [0, 120] })
+console.log(fares.winner(0))     // 1
+console.log(fares.intervals(0))  // null
+console.log(discover(preferLast))
+// { kind: 'unsupported', reason: 'require strict < or >, with first-index ties' }
+```
+
+We only build intervals when the first row keeps a tie. Here the reducer picks the last matching row, so TwigJS runs the reducer on each read. If that's the fare policy, keep the code.
+
+If the card should win only when it saves money, use `<` in that same reducer. Here's the equivalent loop for that policy.
+
+```ts
+function preferFirst(rows: readonly Pass[], rides: number) {
+  const cost = (p: Pass) => p.fee + p.perRide * rides
   let best = 0
-  let price = cost(plans[0])
-  for (let i = 1; i < plans.length; i++) {
-    const next = cost(plans[i])
+  let price = cost(rows[0])
+  for (let i = 1; i < rows.length; i++) {
+    const next = cost(rows[i])
     if (next < price) {
       best = i
       price = next
@@ -27,43 +49,46 @@ function cheapest(plans: readonly Plan[], visits: number) {
   return best
 }
 
-console.log(discover(cheapest).kind)          // 'min'
-const gym = compile(cheapest, [plans], 7, { domain: [0, 31] })
-console.log(gym.explain(0).above)             // { rate: 8, winner: 1 }
+const tickets = compile(preferFirst, [passes], 12, { domain: [0, 120] })
+console.log(discover(preferFirst).kind)  // 'min'
+console.log(tickets.explain(0).above)    // { rate: 13, winner: 1 }
 ```
 
-Change `<` to `<=`. Now the membership wins at seven visits because it comes last. TwigJS only builds intervals for comparisons that keep the first row on a tie. It runs the revised function as written, so `gym.winner(0)` returns 1 and the bounds in `gym.explain(0)` are null. If that's the tie rule you want, keep it.
+At 13 rides the card saves 100 cents. The new rule changed the recommendation at 12, so include that exact case in your tests.
 
-## Check the code, then the numbers
+## Check the rows that arrived from the API
 
-Run `discover(cheapest)` to inspect the function without calling it. For a score alone, use `discoverScore(score, 'min')` or `discoverScore(score, 'max')`.
-
-| What you see | What to check |
-| --- | --- |
-| `kind: 'unsupported'` | Read `reason`. A call to a helper defined outside the function is enough to prevent recognition. |
-| `stats().recognized` is true but `stats().built` is zero | In auto mode, the group may still be using the original loop. Call `explain(0)` or `intervals(0)` to try building the first group now. The `direct` strategy always skips that work. |
-| `explain(0).lo` is null and `stats().declined` went up | Check for fractional fields and large intermediate values. A group with more than 65,536 rows also takes the original path. See [the numeric limits](api.md#data-contract). |
-| It works in development and fails to match in production | Run `discover` on the bundled function. To see what the parser sees, print `Function.prototype.toString.call(cheapest)` in that build. |
-
-The [money example](../examples/exact-money.ts) shows why checking the data matters. JavaScript treats `0.10 + 0.20` as slightly larger than `0.30`. Switching to whole cents changes which row wins that comparison. Choose units and rounding rules in the application.
-
-## Which functions match?
-
-The loop above starts with row zero and checks each remaining row once. You can skip the `price` variable and compare `cost(plans[i]) < cost(plans[best])` directly. The parser checks that the two sides use the same arithmetic on their respective rows. Use `>` for a maximum.
-
-If your code uses `reduce`, keep the index as the accumulator. This version makes the same choice as the original gym loop.
+`discover` inspects the function without running it. It hasn't seen the fares yet. For instance, the same loop still matches if a service starts sending decimal dollars.
 
 ```ts
-const cheapestByIndex = (plans: readonly Plan[], visits: number) =>
-  plans.reduce((best, plan, i) =>
-    plan.monthly + plan.perVisit * visits <
-    plans[best].monthly + plans[best].perVisit * visits ? i : best, 0)
+const dollars = passes.map(p => ({ fee: p.fee / 100, perRide: p.perRide / 100 }))
+const quotes = compile(preferFirst, [dollars], 18, { domain: [0, 120] })
+
+console.log(quotes.stats().recognized)  // true
+console.log(quotes.intervals(0))        // null
+console.log(quotes.stats().declined)    // 1
+console.log(quotes.winner(0))           // 1, from the original loop
 ```
 
-See [the rail pass example](../examples/rail-pass.ts) for a complete program that walks the winning ranges one by one.
+The service now sends `perRide: 0.8` for the card. That fractional field rules out exact integer intervals. If the service has an integer cents field, use it directly. Converting a floating-point total to cents can change a tie. The [rounding example](../examples/exact-money.ts) demonstrates this with a 30-cent bill.
 
-For a score, TwigJS reads fields such as `plan.monthly` and supports local constants, safe integer literals and arithmetic with `+`, `-` and `*`. Each product can have only one factor that depends on a changing input. For example, `plan.perVisit * visits` works. Multiplying by `visits` again doesn't. With [several inputs](geometry.md), multiplying two changing coordinates also falls outside the supported syntax.
+## Reading the diagnostics
 
-TwigJS uses Acorn to parse the JavaScript that remains after TypeScript removes the types. It can't inspect closed-over values. It rejects dynamic property names and arbitrary calls. The parser caps source length at 65,536 UTF-16 code units and expanded score expressions at 1,024 nodes.
+| Symptom | Next check |
+| --- | --- |
+| `recognized` is false | Inspect `stats().reason`. Use `discover(fn)` for a selector, or `discoverScore(score, 'min')` for a single-row price. Use `'max'` when higher scores win. |
+| `recognized` is true and `built` is zero | In `auto` the group may still be on its first few reads. `intervals(i)` requests the table immediately without invoking the selector. The `direct` strategy skips table construction. |
+| `declined` increased | Check the fields the function reads, including intermediate arithmetic over the whole domain. The scalar builder also declines groups above 65,536 rows. See [numeric limits](api.md#data-contract). |
+| Only the bundled app falls back | Log `Function.prototype.toString.call(preferFirst)` in that build. This is the JavaScript Acorn parses. A build step can change the shape of a loop. |
 
-Use trusted, pure functions and immutable plain data. TwigJS can call your function on a fallback, and it can skip the call on a cache hit. Keep effects such as logging a purchase outside the selector.
+The counters cover all groups on one handle. To isolate one bad fare table, pass just that table to `compile` and request `intervals(0)`.
+
+## What the parser accepts
+
+A selector starts with index zero. The loop visits rows 1 through the end in order and compares the same formula on both rows. You can also compare `cost(rows[i]) < cost(rows[best])` directly. In a `reduce`, use the winning index as the accumulator, seeded with zero. A strict `>` selects the maximum.
+
+Use plain fields like `pass.fee` and safe integer literals. Local `const` bindings can name intermediate expressions. Build scores with `+`, `-` and `*`. Only one factor in a product may depend on a changing input. Multiplying two changing coordinates falls outside the [multi-input model](geometry.md) too.
+
+Keep the scoring arrow inside the selector as above. External helpers, dynamic property names and calls such as `Math.ceil` cause fallback. The parser caps source length at 65,536 UTF-16 code units and the expanded score at 1,024 nodes.
+
+Keep logging and other side effects outside the selector. A cache hit skips the call entirely. Use trusted, pure functions and immutable rows throughout.

@@ -1,6 +1,6 @@
-# What the TanStack comparison measures
+# Updating shipping quotes with TanStack DB IVM
 
-Imagine a catalog with a single fuel surcharge at the top of the page. Change one product’s shipping options and only that product needs a fresh quote. Move the surcharge slider, though, and every quote depends on the new rate.
+Our catalog benchmark uses one fuel surcharge for the whole page. Change one product’s shipping options and only that product needs a fresh quote. Move the surcharge slider, though, and every quote depends on the new rate.
 
 [The benchmark adapter](../bench/dataflow.mjs) represents the catalog as one row per product. Each row contains the full set of bids for that product. A second table holds the current rate. The two tables share a join key, so replacing the rate updates every pair in the join.
 

@@ -1,25 +1,32 @@
 # TwigJS
 
-**TwigJS finds where a decision changes.** Give it a range of inputs and the TypeScript function you use to pick the best option. For the formulas it recognizes, it can tell you where each option wins, including at inputs your program has never tried.
+TwigJS reads a TypeScript function that picks the best row in a list and finds **where the choice changes**.
 
-The idea is simple. **Scores can change on every call while the winner stays the same.** With one changing input, TwigJS stores the boundaries between winners. With several, it can check a whole region of inputs by comparing the current winner with each alternative.
+Say the GPU is faster for a batch of 32 photos. You add one more. The time estimate is already stale, but do you need to compare the two processors again?
 
-## One more photo
+In the example below, TwigJS works out that the GPU wins for **every batch from 17 through 128**. Even if the app has never seen a batch of 33, it can look up the winner and calculate just the GPU time.
 
-A user selects 32 photos to resize. Your app works out that the GPU will finish first. Then the user selects one more.
+This works for integer scores like `setup + costPerPhoto * photos`. You can also use a fixed cost plus a weighted sum of several integer inputs.
 
-The previous time estimate is already wrong. **Is the choice of processor still right?**
+[Run the examples](examples/README.md) · [API reference](docs/api.md) · [Integration guide](docs/dashboard.md) · [Benchmarks](BENCHMARKS.md)
 
-| Photos | CPU | GPU | First to finish |
-| ---: | ---: | ---: | --- |
-| 16 | 3.2 ms | 3.2 ms | CPU wins the tie |
-| 17 | 3.4 ms | 3.25 ms | GPU |
-| 32 | 6.4 ms | 4 ms | GPU |
-| 33 | 6.6 ms | 4.05 ms | GPU |
+## Run it locally
 
-An ordinary cache can answer the next request for 32. TwigJS can establish that **the GPU wins for every batch from 17 through 128**. When the user selects 33 photos, the app can look up the choice and calculate only the GPU time.
+Use Node 22.18+ or Node 24. The checkout includes the SDK and its examples.
 
-Here's the loop the app already uses. These example times are in microseconds. The GPU pays a setup cost and its per-photo time includes copying the pixels.
+```sh
+git clone https://github.com/amazedsaint/twigjs.git
+cd twigjs
+npm ci
+npm run build
+node examples/gpu-batch.ts
+```
+
+To use TwigJS in another project, run `npm pack` here, then `npm install /path/to/twigjs-decision-0.3.0.tgz` in your app. The package ships ES modules and TypeScript declarations. We haven't published it to npm.
+
+## Start with the loop you already have
+
+In [the thumbnail worker](examples/gpu-batch.ts), we start with decoded images. The CPU takes 200 µs per photo. The GPU takes 50 µs per photo including copies, plus 2,400 µs to set up the batch. These are example timings.
 
 ```ts
 import { compile } from '@twigjs/decision'
@@ -37,64 +44,43 @@ function fastest(devices: readonly Device[], photos: number) {
   return best
 }
 
-const batch = compile(fastest, [[cpu, gpu]], 32, { domain: [1, 128] })
+const devices = [cpu, gpu]
+const batch = compile(fastest, [devices], 32, { domain: [1, 128] })
 console.log(batch.intervals(0))
 // [{ winner: 0, lo: 1, hi: 16 }, { winner: 1, lo: 17, hi: 128 }]
 ```
 
-The outer brackets hold the lists you want to compare. We have one list, so `intervals(0)` asks for its entire schedule. Each `winner` is an index into that list.
+The `0` in `intervals(0)` picks the first list. Inside that list, `winner: 0` means CPU and `winner: 1` means GPU. Both ends of an interval are inclusive.
 
-### How did it find 17?
+TwigJS reads the comparison in `fastest`. The GPU saves 150 µs per photo, so 16 photos pay for setup exactly. The strict `<` keeps the CPU on a tie. **The GPU first wins at 17.** TwigJS gets that boundary from the arithmetic without calling `fastest` for every batch size.
 
-TwigJS reads the loop and extracts the comparison. For a batch of $n$ photos the GPU wins when
+### Reuse the choice, recalculate the time
 
-$$2400 + 50n < 200n.$$
-
-That's $n > 16$. The strict `<` matters. At 16, the loop keeps the first device. TwigJS uses the same tie rule when it calculates the boundary. It doesn't need to run the loop at all 128 sizes.
-
-### What makes it calculate again?
-
-Changing the batch size moves you along the same schedule. Changing a device's timing can move the boundary itself.
+Going from 32 photos to 33 changes the GPU estimate from 4 ms to 4.05 ms. The same device still wins. A 3 ms job ahead of us in the GPU queue changes the calculation itself.
 
 ```ts
-batch.setRate(33)
-console.log(batch.winner(0))              // 1, GPU
+batch.setRate(33)                         // rate is the photo count here
+const selected = devices[batch.winner(0)]
+console.log(selected.name, selected.setup + selected.perPhoto * 33) // GPU, 4050 µs
 console.log(batch.stats().referenceCalls) // 0 calls to fastest so far
 
-// Another job just put 3 ms of work ahead of us on the GPU.
-batch.replace(0, [cpu, { ...gpu, setup: gpu.setup + 3000 }])
-console.log(batch.explain(0).above)   // { rate: 37, winner: 1 }
-console.log(batch.winner(0))          // 0, CPU
+const queued = { ...gpu, setup: gpu.setup + 3000 }
+batch.replace(0, [cpu, queued])
+console.log(batch.explain(0).above)       // { rate: 37, winner: 1 }
+console.log(batch.winner(0))              // 0, CPU
 ```
 
-The GPU now needs **37 photos** to pull ahead. The API calls the changing input the *rate*. Here it means the number of photos. If the app manages hundreds of lists, only the one you replaced needs a new schedule.
+At 33 photos the CPU now finishes in 6.6 ms and the GPU in 7.05 ms. The next batch worth sending to the GPU has 37 photos.
 
-You can call `winner(0)` without asking for a schedule. By default TwigJS runs your function on early reads and waits for repeated use before building an index. Calling `intervals(0)` or `explain(0)` asks for that work immediately.
+Keep the returned handle around. Use `setRate` when the input changes and `replace` with a fresh array when a row changes. Editing the old array in place can leave a stale answer.
 
-## Try it locally
+By default, `winner` starts out calling your function. TwigJS waits for repeated use before building a table of intervals. In this example we asked for `intervals` up front, which is why the call count is zero.
 
-Use Node 22.18+ or Node 24. The package hasn't been published to npm.
+## Check a whole range of operating conditions
 
-```sh
-git clone https://github.com/amazedsaint/twigjs.git
-cd twigjs
-npm ci
-npm run build
-node examples/gpu-batch.ts
-npm run play
-```
+The [warehouse scanner](examples/edge-inference.ts) takes 48 ms to classify a part locally in this model. The remote GPU takes 9 ms plus the network round trip and queue time. At 24 ms on the network and 8 ms in the queue, remote wins by 7 ms.
 
-Open the [shipping calculator](http://127.0.0.1:8080/) to move one input, or the [edge inference map](http://127.0.0.1:8080/examples/playground/edge.html) to move two. Stop the local server with Ctrl+C.
-
-To use the SDK in another project, run `npm pack` in the checkout. Then run `npm install /path/to/twigjs-decision-0.3.0.tgz` in your app. The package includes ES modules and TypeScript declarations.
-
-## What if two things change together?
-
-Suppose a warehouse scanner can identify a part from a photo in 48 ms. A remote GPU needs only 9 ms of compute, but you also have to send the photo and wait in line.
-
-Right now the network trip takes 24 ms and the queue takes 8 ms. The remote job finishes in 41 ms. You have 7 ms to spare.
-
-Imagine a monitoring dashboard that reports network delays from 20 to 29 ms and queue delays from 7 to 10 ms. **Can you send every job in that range to the remote GPU?**
+Suppose the network varies from 20 to 29 ms. The queue varies from 7 to 10 ms. We want to know whether the same worker wins for **every combination** of those delays.
 
 ```ts
 import { compileVector } from '@twigjs/decision'
@@ -117,65 +103,37 @@ console.log(job.stability({ network: [20, 29], queue: [7, 11] }).counterexample)
 // { inputs: { network: 29, queue: 11 }, winner: 1 }
 ```
 
-Yes, even at the slowest corner. The remote job takes exactly 48 ms there and wins the tie. Give the queue one more millisecond and the scanner wins instead.
+At the first limit, `9 + 29 + 10 = 48`. Remote comes first in the list and keeps the tie. Allow one more millisecond in the queue and the device wins at the corner shown above.
 
-A successful check lets `winner()` reuse the choice anywhere in that box. If you don't know what ranges to ask about, `job.explain()` finds a nearest change. Here, adding 4 ms to **both** delays is enough. [How TwigJS checks the whole box](docs/geometry.md)
+Use `stability` when you have limits to check. Use `explain()` when you want TwigJS to find the nearest change. [How the bounds work](docs/geometry.md)
 
-## Can a stable answer still be wrong?
+## Examples by domain
 
-Yes. In a [field notebook example](examples/penguin-review.mjs), we used bill measurements from 2007 and 2008 to build a profile for each penguin species. Then we checked 119 records from 2009. Would the same profile stay closest if both measurements could vary by half a millimeter in steps of 0.1 mm?
+Run `npm run cases` for the ten worked examples or pick one domain. Each program checks the result against a second calculation before printing it.
 
-**Record 110** changes at just one of 121 measurement pairs. Changing either number alone misses it. **Record 112** selects Chinstrap at every pair. The field record says Adélie.
-
-Across all 119 records, 101 matches stayed the same throughout their grids. **Eleven of those stable matches disagreed with the recorded species.** TwigJS can establish what the scoring rule will do. Whether that rule makes a good prediction is a separate question.
-
-After `npm run play`, open the [penguin viewer](http://127.0.0.1:8080/examples/playground/birds.html). Click **Show a different match**, then **Try #112**. [See the data and the complete calculation](docs/applications.md#biology).
-
-## Ten decisions you can check
-
-Run `npm run cases` for all ten, or try `npm run cases -- robotics`. Each example checks its results against a second calculation before printing them.
-
-| Domain | Try this | Another decision |
+| Command | A decision in the application | Related example |
 | --- | --- | --- |
-| Biology | [Which penguin records need a closer look?](examples/penguin-review.mjs) | [Which two survey sites cover more priority species?](examples/bird-survey.ts) |
-| Robotics | [Can a one-second lift delay change the best route?](examples/robot-picking.ts) | [How far does a robot travel when its usual dock is booked?](examples/robot-inspection.ts) |
-| Simulations | [When should a viewer save more checkpoints?](examples/simulation-checkpoints.ts) | [Which event happens first if a delivery is late?](examples/simulation-events.ts) |
-| Web apps | [How many filters justify building a search index?](examples/search-index.ts) | [When is a patch bigger than the entire dashboard?](examples/dashboard-refresh.ts) |
-| Business apps | [Should the café order another tray?](examples/inventory-order.ts) | [Can one cent change how ten orders are split?](examples/order-fulfillment.ts) |
+| `npm run cases -- web` | [Update an inventory dashboard](examples/dashboard-refresh.ts). A patch ties the full snapshot at 37 edits. | [Index a product catalog](examples/search-index.ts) |
+| `npm run cases -- robotics` | [Choose a warehouse route](examples/robot-picking.ts). Only one of 25 delay pairs sends the robot down the west aisle. | [Reassign a booked dock](examples/robot-inspection.ts) |
+| `npm run cases -- simulations` | [Place replay checkpoints](examples/simulation-checkpoints.ts). At 41 jumps, saving every 30 frames beats saving every 60. | [Schedule the next event](examples/simulation-events.ts) |
+| `npm run cases -- business` | [Split ten orders](examples/order-fulfillment.ts). A one-cent surcharge change can send all ten to the depot. | [Order perishable stock](examples/inventory-order.ts) |
+| `npm run cases -- biology` | [Review penguin measurements](examples/penguin-review.mjs). One record changes its closest profile at just one of 121 points. | [Plan a bird survey](examples/bird-survey.ts) |
 
-[Read the derivations](docs/applications.md). The penguin measurements come from published field observations. The other cases use constructed inputs. The checks establish the decisions within each stated model.
+The [worked calculations](docs/applications.md) spell out the assumptions behind each result. The penguin audit uses published field data. The other nine examples use constructed inputs.
 
-## What can TwigJS read?
+For [hardware and networking](docs/systems.md), try `node examples/compression.mjs README.md`. It times gzip and decompression on your machine and calculates the link speed at which they pay off. It never uploads the file. [Browse all 32 examples](examples/README.md).
 
-| What your code does | Where to start |
-| --- | --- |
-| A loop or reduction picks the index of the best option | [`compile` with a transit fare selector](examples/rail-pass.ts) |
-| A function scores one option at a time | [`compileScore` with after-school care prices](examples/after-school.ts) |
-| Several inputs affect the same choice | [`compileVector` with train fares and airport parking](examples/airport.ts) |
+The [dashboard integration guide](docs/dashboard.md) adds a second wire format. Encoding each edit as a pair moves the cutoff to 74. Run `node --test test/dashboard-guide.mjs` to check both formats.
 
-The supported scores have a fixed part plus a weighted sum of integer inputs. The compiler inspects the JavaScript left after TypeScript removes the types. Use pure functions and immutable records. Pass changed rows through `replace`.
+Run `npm run play` to start the local server. Open [shipping quotes](http://127.0.0.1:8080/) to try a discount or [edge inference](http://127.0.0.1:8080/examples/playground/edge.html) to move both delays at once.
 
-Some decisions don't fit. A [radio can fit eight readings in a frame](examples/packet-batching.ts). Packing nine readings saves a frame. At thirteen, both formats take two frames and packing wastes time. The formula uses `Math.ceil`, so TwigJS runs it as written. `intervals(0)` returns `null`. Similarly, `stable: null` means the SDK couldn't establish a guarantee. [Check why a function fell back](docs/recognition.md)
+The [penguin viewer](http://127.0.0.1:8080/examples/playground/birds.html) is a good place to see the limit of a guarantee. Select **#112**. The nearest profile is Chinstrap at every point on the grid. The field record says Adélie. Across the 119 held-out records, 11 of the 101 stable matches disagreed with the recorded species.
 
-## More questions you can try
+## Before you put it in a hot loop
 
-| Question | What to look for |
-| --- | --- |
-| [Should I compress this upload?](examples/compression.mjs) | Run `node examples/compression.mjs README.md`. It measures gzip and decompression on your machine, then models transfer time. Your file stays local. |
-| [Should an updater use the nearest mirror?](examples/download-mirror.ts) | The more distant mirror delivers a 5 MB update 15 ms sooner. Halve its throughput and it loses by 10 ms. |
-| [Can a sensor afford deep sleep?](examples/sensor-sleep.ts) | The lowest energy mode takes 800 µs to wake. A 200 µs deadline rules it out before you compare energy. |
-| [Should we drive to the airport?](examples/airport.ts) | Bringing a friend or coming home a day early still leaves the train cheaper. Do both and driving saves $2. |
-| [Walk home or wait for the bus?](examples/walk-or-bus.ts) | At 7 minutes, wait. At 8 minutes, walking gets you there just as fast. |
-| [Can adding coffee make my order cheaper?](examples/groceries.ts) | Put a $4 jar in a $46 basket and save $2.99 on the order. Start at $45.99 and you miss free delivery by a penny. |
+- **Check the function you ship.** TwigJS inspects the JavaScript left after TypeScript removes the types. Supported selectors include strict comparisons in loops and reductions. If you already have a per-row score, use [`compileScore`](docs/api.md). Keep the function pure.
+- **Handle missing bounds.** The [radio example](examples/packet-batching.ts) rounds up to whole frames with `Math.ceil`. TwigJS runs that calculation directly. `intervals(0)` returns `null`. For several inputs, `stable: null` means no guarantee was available. [Diagnose a fallback](docs/recognition.md).
+- **Time a real session.** Include the cost of building and replacing the rows. Our [4,096-winner stress test](BENCHMARKS.md) covers discovery, 8,192 reads and a full replacement. TwigJS took 4.90 ms against 58.50 ms for the original loop. A handwritten lookup that knew the structure of the data took 0.137 ms. For a single comparison between two devices, we'd keep the loop unless the UI needs to explain the cutoff.
+- **Match the update pattern.** A slider moving across 80 quotes and a product page reading one quote exercise different paths. The [planner guide](docs/planner.md) shows what changes in `stats()` as you switch views.
 
-[Browse all 32 examples](examples/README.md) or run `npm run examples`. The [systems guide](docs/systems.md) separates illustrative numbers from the measurements you can repeat.
-
-## Is it faster than my loop?
-
-For a single choice between two devices, keep the loop. The reason to use TwigJS there is to tell someone **when the answer changes**. The speed question gets interesting when a dashboard repeats the same comparisons thousands of times.
-
-In a [stress test](BENCHMARKS.md) with 4,096 rows and a different winner at every input, TwigJS 0.3 took 4.90 ms for 8,192 reads and a table replacement, including discovery. The original scan took 58.5 ms. A handwritten lookup that knew the structure of the data took 0.14 ms. With only two winners, the previous SDK took 1.52 ms and 0.3 took 1.93 ms.
-
-[API reference](docs/api.md) · [How the planner works](docs/planner.md) · [Benchmarks and limitations](BENCHMARKS.md)
-
-Run `npm run check` to build and test the SDK and run all examples. TwigJS is experimental. No open-source license has been selected. See [third-party notices](NOTICE.md).
+Run `npm run check` to build the SDK, type-check the examples and run the tests. TwigJS is experimental. No open-source license has been selected. [Third-party notices](NOTICE.md)

@@ -1,67 +1,85 @@
-# Pick a question
+# TwigJS examples
 
-Each file runs on its own. Prices and hardware timings are illustrative. The penguin example uses published observations, and the compression script measures your machine.
+Start with [rail fares](rail-pass.ts) if you already have a function that picks the cheapest option. It uses an ordinary `reduce` to compare passes. Run it from the repository root with Node 22.18+ or Node 24.
 
-From the repository root, run `npm ci` and `npm run build` once with Node 22.18+ or Node 24. Then try `node examples/walk-or-bus.ts`, or use `npm run examples` to run everything. Some scripts deliberately fail if you change the inputs without updating the expected answer.
+```sh
+npm ci
+npm run build
+node examples/rail-pass.ts
+```
 
-## Ten worked examples with independent checks
+The commuter entered 18 rides. `fares.intervals(0)` gives you the whole fare guide, including the switch to unlimited travel at 33 rides. The last line of output still shows the discount card at 18 rides. Reading the schedule leaves the live quote alone.
 
-Run `npm run cases` for all ten. To see one pair, use the command in the first column. Each file also runs directly with Node. The [worked calculations](../docs/applications.md) explain exactly what was checked.
+Run any other file the same way, or use `npm run examples` for all 32. Most scripts check specific answers. If you change the inputs, check the expected results in the file too.
 
-| Run | First example | Second example |
-| --- | --- | --- |
-| `npm run cases -- biology` | [Penguin records](penguin-review.mjs). Inspect the one pair that changes record 110, then see why 112 is different. | [Bird surveys](bird-survey.ts). Compare checklists without counting shared species twice. |
-| `npm run cases -- robotics` | [Warehouse trip](robot-picking.ts). Replay the two aisle crossings instead of trusting the combined time. | [Inspection rail](robot-inspection.ts). Booking the preferred dock adds 92 m to a shift. |
-| `npm run cases -- simulations` | [Replay checkpoints](simulation-checkpoints.ts). The 41st jump makes more frequent saves worthwhile. | [Next event](simulation-events.ts). Compare the event calculation with a clock that advances one second at a time. |
-| `npm run cases -- web` | [Product search](search-index.ts). Build an index, then compare both matching IDs and operation counts. | [Live dashboard](dashboard-refresh.ts). Serialize both messages and reconstruct all 90 inventory states. |
-| `npm run cases -- business` | [Café inventory](inventory-order.ts). Compare every tray count at each busy-day probability. | [Fulfillment](order-fulfillment.ts). Compare nine plans with every assignment of ten orders. |
+## Local playgrounds
 
-For a hands-on example, run `npm run play` and open the [penguin viewer](http://127.0.0.1:8080/examples/playground/birds.html). Every cell in the grid is checked against the original distance formula.
+Run `npm run play` after building. Stop the server with Ctrl+C.
 
-## Hardware and networking
-
-| Example | Something to try |
+| Open | Try this |
 | --- | --- |
-| [CPU or GPU for thumbnails?](gpu-batch.ts) | For a batch of 32, put 3 ms of work ahead of the GPU. Look at the next batch size worth sending to it. |
-| [When can the sensor sleep?](sensor-sleep.ts) | The switch needs a response within 200 µs. Remove modes that wake too slowly, then compare energy for each gap between readings. |
-| [Should the scanner send the photo?](edge-inference.ts) | Run `npm run play` and open [the map](http://127.0.0.1:8080/examples/playground/edge.html). Click “Jump to the switch” to see the smallest joint delay that makes the device win. |
-| [Where should the updater fetch a release?](download-mirror.ts) | Look at 5 MB before and after congestion. The nearer mirror gets the first byte to you sooner in both cases. |
-| [Is gzip worth it?](compression.mjs) | Pass a local file to `node examples/compression.mjs`. Compare a text file with a ZIP. The script measures local codec time. It never uploads either file. |
-| [Should the radio pack this batch?](packet-batching.ts) | Compare 8 readings with 9, then try 13. The radio sends fixed-duration frames, so fewer bytes can still cost more time. |
+| [Shipping quotes](http://127.0.0.1:8080/) | Jump to $3.01 per kg, then apply the $3 discount. The lighter box now needs a rate of $4.51 per kg to win. |
+| [Edge inference](http://127.0.0.1:8080/examples/playground/edge.html) | Click **Jump to the switch**. The network trip and queue each grow by 4 ms. Together they move the job back to the scanner. |
+| [Penguin records](http://127.0.0.1:8080/examples/playground/birds.html) | On record 110, click **Show a different match**. Then try **#112**. Every point on that grid gives the same answer, and it disagrees with the field record. |
 
-[See the assumptions and the recorded gzip runs](../docs/systems.md). The other hardware and network examples use illustrative data and run without special equipment.
+## Examples with an independent check
 
-## Start with your commute
+Run `npm run cases` for all ten, or choose a pair below. The [worked calculations](../docs/applications.md) give the assumptions and the exact inputs each check covers.
 
-| Example | Something to try |
+| Command | Code to look at |
 | --- | --- |
-| [Walk or wait for the bus?](walk-or-bus.ts) | The display changes from a 7-minute wait to 8. Both routes now take 23 minutes. Reverse the route order to give the bus the tie. |
-| [Train or airport parking?](airport.ts) | Change the parking quote from $12 to $13 a day. Does a third traveler still make driving cheaper on a four-day trip? |
-| [Which rail pass?](rail-pass.ts) | A discount card makes sense from the 13th ride through the 32nd. Use `intervals(0)` to print the entire fare guide without moving the live quote from 18 rides. |
-| [Which delivery route?](dispatch.ts) | Move both rates together. A change of two in each direction keeps the same route, while a change of three can reverse it. |
+| `npm run cases -- biology` | The [penguin audit](penguin-review.mjs) checks `stability` against squared distances on published observations. The [survey planner](bird-survey.ts) counts each species once across overlapping site lists. |
+| `npm run cases -- robotics` | [Warehouse routing](robot-picking.ts) replays each leg for 861 pairs of delays. [Rail inspection](robot-inspection.ts) removes a booked dock with `replace` and checks the revised travel distances. |
+| `npm run cases -- simulations` | [Checkpoint placement](simulation-checkpoints.ts) replays every possible seek target. [Parcel handling](simulation-events.ts) checks the next event against a clock advancing one second at a time. |
+| `npm run cases -- web` | The [catalog filter](search-index.ts) checks the product IDs and counts lookup calls. [Dashboard refresh](dashboard-refresh.ts) measures UTF-8 bytes and applies each patch to verify the resulting inventory. The [integration guide](../docs/dashboard.md) adds a second encoding. |
+| `npm run cases -- business` | [Café inventory](inventory-order.ts) checks the order size against profit at every whole percentage of busy days. [Fulfillment](order-fulfillment.ts) compares nine shipping plans with every assignment of ten orders. |
 
-## Before you pay
+## Finding the cutoff for one input
 
-| Example | What to look for |
+| Example | Implementation detail |
 | --- | --- |
-| [After-school care](after-school.ts) | You booked 13 afternoons and a grandparent can cover one. Check how much the monthly plan saves now. Then try next term's price. |
-| [Grocery delivery](groceries.ts) | At $45.99, adding the $4 jar still leaves you a penny short of free delivery. Check what happens at $46 and again at $50. The original checkout function handles this rule. |
-| [School fundraiser](print-shops.ts) | The press raises its setup fee for flyers. Update the flyers while keeping the poster quotes. |
-| [Postage](shipping-tiers.ts) | Add a book to a 5 kg box. At 6 kg the courier charges a handling fee, so the script uses a separate set of quotes for heavier parcels. |
-| [Freight discount](demo.ts) | Run `npm run play` and open [the calculator](http://127.0.0.1:8080/) to see why a $3 discount moves the switch from $3.01 to $4.51 per kilogram. |
-| [Cloud hosting](cloud-hours.ts) | At 400 hours, both servers cost $72. Lower the monthly reservation fee and predict the first hour at which the reservation wins. |
+| [Freight quotes](demo.ts) | Inspect the expression returned by `discover`, then check how the boundary moves after a discount. |
+| [Walk or take the bus](walk-or-bus.ts) | A strict `<` gives walking the tie at an eight-minute wait. Recalculate the arrival time even when the bus still wins. |
+| [Cloud billing](cloud-hours.ts) | `explain(0).above` gives the first hour worth reserving. Both plans cost $72 at 400 hours. |
+| [Thumbnail batches](gpu-batch.ts) | A 3 ms queue moves the first batch the GPU wins from 17 images to 37. |
+| [Photo gallery](gallery.ts) | Drop the common width-squared term by hand. Compare each layout choice with the original distance formula at every width. |
+| [Video previews](video-quality.ts) | Use `kind: 'max'` to maximize quality after subtracting a penalty per downloaded MB. |
 
-## Building a screen that responds to changes
+## Updating a live screen
 
-| Example | What it teaches |
+| Example | Implementation detail |
 | --- | --- |
-| [Photo gallery](gallery.ts) | Choose the layout closest to the window width. The script removes a squared term common to all layouts before passing the score to TwigJS. |
-| [Video previews](video-quality.ts) | On a slow connection, how much quality would you trade for a smaller download? Try the example's maximum-score rule with a higher cost per MB. |
-| [Comparison table](activity.ts) | A shopper moves from a full product list to a single detail page. Watch the planner stop maintaining a shared index when few rows are visible. |
-| [Render queue](bulk.ts) | Reuse the same output buffer for 120 clips. Save a separate snapshot before changing the frame count. |
+| [After-school care](after-school.ts) | Use `setRate` for a different attendance count. Use `replace` for next term's monthly fee. |
+| [Print orders](print-shops.ts) | Replace only the flyer quotes. Check that the poster cutoff stays put. |
+| [Comparison table](activity.ts) | Watch `stats().mode` as a shopper switches from 80 products to one detail page. |
+| [Render queue](bulk.ts) | Reuse an `Int32Array` for 120 clips. Call `winners()` without the buffer to keep a separate snapshot. |
 
-## Two useful surprises
+## Checking several inputs together
 
-[Storage billing](storage.ts) rounds usage up to whole blocks. The same vendor wins at 50 GB and 101 GB but loses at 51 GB. You can't infer the middle of that range from the endpoints. The SDK runs the supplied function.
+| Example | Implementation detail |
+| --- | --- |
+| [Airport parking](airport.ts) | Read the passenger count and parking days from `explain().counterexample`. Changing either alone by one leaves the train cheaper. |
+| [Delivery routes](dispatch.ts) | Compare `ranges` with `radius`. Either rate can rise from 6 to 10 in isolation, yet raising both to 9 changes the route. |
+| [Remote inference](edge-inference.ts) | Pass separate network and queue budgets to `stability`. Extend the queue limit by 1 ms to get a counterexample. |
 
-[Dollars and cents](exact-money.ts) shows why a recognizable formula can still yield no interval. In JavaScript, `0.10 + 0.20` is slightly larger than `0.30`. Whole cents produce a tie. Decide on your rounding policy before converting the data.
+## Planning around hardware limits
+
+| Example | Implementation detail |
+| --- | --- |
+| [Sensor power](sensor-sleep.ts) | Filter out modes that miss the wake deadline before minimizing energy. |
+| [Download mirrors](download-mirror.ts) | Reprice the same 5 MB update after the remote mirror's throughput halves. |
+| [Compression](compression.mjs) | Run `node examples/compression.mjs README.md` to time gzip and decompression locally. The link speed is an input to the model. |
+
+The [systems guide](../docs/systems.md) explains how to replace the example timings with your own measurements.
+
+## Handling thresholds and rounding
+
+| Example | What changes |
+| --- | --- |
+| [Postage](shipping-tiers.ts) | A handling fee starts at 6 kg. The application chooses between two compiled schedules with separate weight domains. |
+| [Grocery delivery](groceries.ts) | One cent decides whether adding coffee qualifies for free delivery. TwigJS runs the original checkout logic. |
+| [Radio frames](packet-batching.ts) | Packing saves a slot at nine readings. At thirteen, both formats need two slots. |
+| [Storage billing](storage.ts) | The same vendor wins at 50 and 101 GB but loses at 51. `Math.ceil` keeps this calculation on the original path. |
+| [Dollars and cents](exact-money.ts) | The formula matches, but fractional prices fail the integer check. Repeating the comparison in cents changes which row wins. |
+
+If an interval is missing in your app, follow the [recognition guide](../docs/recognition.md).

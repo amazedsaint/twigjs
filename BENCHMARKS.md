@@ -1,6 +1,6 @@
-# When does the index earn its keep?
+# TwigJS benchmarks
 
-## What changed in 0.3?
+## Interval construction in 0.3
 
 The expensive case used to be a list where almost every row wins somewhere. The old builder could scan all the rows again for each new winner. The [new builder](src/regions.ts) starts with scans and switches to a sorted lower hull when the list of winners keeps growing.
 

@@ -1,4 +1,8 @@
-# What counts as the nearest change?
+# How TwigJS finds the boundaries of a decision
+
+For a single input, `intervals(i)` gives the full schedule for group `i`. With several inputs, use `explain()` to find the closest change or `stability(box)` to check a set of limits you already have.
+
+## Changing two inputs together
 
 In [the airport example](../examples/airport.ts), the train costs $20 a person for the round trip. Driving costs $10 for gas and tolls plus $12 per day of parking. Two people traveling for five days would pay $40 to take the train or $70 to drive.
 
@@ -36,13 +40,13 @@ One tick on each axis counts equally. If a parking day becomes 24 hourly ticks, 
 
 For a case with more room to move, [the delivery example](../examples/dispatch.ts) starts at rates of 6 and 6. Both can rise to 8. At 9 and 9 another route wins.
 
-## Why a corner is enough
+## Finding the nearest reversal
 
 Negate scores for a maximum. For minimum costs of the form $a_i + b_i^T p$, let $w$ be the current winner. Challenger $j$ beats it if a displacement $u$ satisfies
 
 $$(b_w-b_j)^T u > s_j, \qquad s_j = f_j(p)-f_w(p)-[j<w].$$
 
-The last unit accounts for a challenger that wins a tie. Call the slope difference $d$. For coordinate $k$, let $m_k$ be the remaining room to the upper bound when $d_k$ is positive, or to the lower bound when it is negative. The greatest possible left side within radius $r$ is
+The bracket $[j<w]$ is 1 if the challenger comes first in the array and 0 otherwise. Scores are integers, so subtracting one gives that earlier row the tie. Call the slope difference $d$. For coordinate $k$, let $m_k$ be the remaining room to the upper bound when $d_k$ is positive, or to the lower bound when it is negative. The greatest possible left side within radius $r$ is
 
 $$G_j(r)=\sum_k |d_k|\min(r,m_k).$$
 
@@ -50,9 +54,9 @@ Each coordinate can move independently toward its favorable face. The maximum is
 
 A normal `winner()` call can use a cheaper inner cube. It never treats separate single-axis ranges as a joint guarantee. `explain()` computes the exact clipped result. The cache stays centered on the point that was analyzed. Moving the center on every hit would eventually allow a series of small changes to cross a boundary unnoticed.
 
-## What if the ranges are different for each input?
+## Checking an asymmetric box
 
-A scanner's network trip might vary by 5 ms while the queue varies by only 2 ms. A square is a poor description of that uncertainty. `stability(box)` checks the actual rectangle you give it. The box can extend further in one direction than the other.
+The [scanner in the README](../README.md) starts at 24 ms of network delay and 8 ms of queue time. Its operating limits are 20–29 ms on the network and 7–10 ms in the queue. At the slowest corner, remote processing takes $9+29+10=48$ ms. That ties the device, and the remote row comes first. Extend the queue limit by a millisecond and `stability` returns the corner $(29,11)$ where the device wins.
 
 For each rival $j$, look at the difference between the current winner's cost and the rival's. It is affine, so its maximum over the box is
 

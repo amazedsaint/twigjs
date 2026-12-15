@@ -1,142 +1,163 @@
-# Which function should I use?
+# TwigJS API
 
-| What you already have | Use | Example |
+Import from `@twigjs/decision`. The SDK returns a handle that remembers the current input and the rows you supplied. Keep one handle per independently updated decision. For example, two downloads with different sizes should have their own handles if their reads can interleave.
+
+| Entry point | Function you supply | Result |
 | --- | --- | --- |
-| A loop that returns the index of the best option | `compile` | [Walk or wait for the bus](../examples/walk-or-bus.ts) |
-| A function that prices one option at a time | `compileScore` | [After-school care](../examples/after-school.ts) |
-| A score that depends on several inputs at once | `compileVector` | [Train fares and airport parking](../examples/airport.ts) |
+| `compile(selector, groups, rate, options?)` | `(rows, rate) => index` | `Decision<R>` |
+| `compileScore(score, groups, rate, options?)` | `(row, rate) => number` | `Decision<R>` |
+| `compileVector(score, rows, inputs, options)` | `(row, inputs) => number` | `VectorDecision<R, P>` |
 
-Keep the returned handle as the user edits a form or a new measurement comes in. A winner is the zero-based index of a row in your array. If the screen also shows a bill or an arrival time, calculate that value using the current inputs. A bus can stay the fastest way home even after the wait goes up by a minute.
+Use `compile` if you already have a loop or reduction that picks a row. It must return a valid zero-based index. See [the thumbnail worker](../examples/gpu-batch.ts). For either scoring API, the lowest score wins by default. Pass `kind: 'max'` to pick the highest score. The first row wins a tie.
 
-## One changing number
+**A winner is a position in the current array.** Resolve it against the same rows you passed to the SDK. In the [inspection planner](../examples/robot-inspection.ts), row 2 refers to the 80 m dock. After a booking removes that dock, row 2 wins again. It's now the 120 m dock.
 
-Suppose you're building a calendar for parents who can pay for after-school care by the day or by the month.
+## One input shared by several lists
+
+In the [download example](../examples/download-mirror.ts), the nearby mirror responds first and the distant mirror transfers more bytes per second. The input we call `rate` is the update size in whole decimal MB. The score is time in milliseconds.
 
 ```ts
 import { compileScore } from '@twigjs/decision'
 
-type Plan = { monthly: number; daily: number }
-const plans = [{ monthly: 0, daily: 22 }, { monthly: 264, daily: 0 }]
-const price = (plan: Plan, days: number) => plan.monthly + plan.daily * days
-const care = compileScore(price, [plans], 13, { domain: [0, 20] })
+type Mirror = { name: string; startup: number; msPerMB: number }
+const nearby = { name: 'Nearby', startup: 8, msPerMB: 20 }
+const distant = { name: 'Distant', startup: 68, msPerMB: 5 }
+const mirrors = [nearby, distant]
+const elapsed = (m: Mirror, mb: number) => m.startup + m.msPerMB * mb
+const update = compileScore(elapsed, [mirrors], 5, { domain: [1, 64] })
 
-console.log(care.explain(0))
-// { winner: 1, rate: 13, lo: 13, hi: 20, below: { rate: 12, winner: 0 }, above: null }
+console.log(update.explain(0))
+// { winner: 1, rate: 5, lo: 5, hi: 64, below: { rate: 4, winner: 0 }, above: null }
 ```
 
-**Why the extra brackets around `plans`?** A group is one list of competing offers. If a school offers separate prices for two campuses, pass `[northPlans, southPlans]`. Both campuses will use the number of days selected on the calendar. `winner(0)` picks a plan at the north campus. `winner(1)` picks one at the south campus.
+`[mirrors]` contains one group. For separate lists of eligible mirrors in two regions, pass `[eastMirrors, westMirrors]`. Both groups use the same download size. `winner(1)` would select a row from the west list.
 
-The one-input API calls the number that changes the **rate**. Here it means days. In the [GPU scheduler](../examples/gpu-batch.ts) it means images in a batch. A different batch size calls for `setRate`. A new queue estimate changes a worker’s score, so use `replace`. The domain sets the smallest and largest day counts the calendar accepts, including both endpoints.
+At 5 MB the distant mirror takes 93 ms and the nearby one takes 108 ms. At 4 MB both take 88 ms. The nearby mirror wins the tie.
+
+### Read or update a decision
+
+| Method | Contract |
+| --- | --- |
+| `setRate(x)` | Set the input for all groups. An invalid rate throws before changing the input. |
+| `winner(i)` | Return the winning index in group `i`. |
+| `winners(out?)` | Return all indices in group order. An optional `Int32Array` must have at least one slot per group. The same buffer comes back, with extra slots untouched. |
+| `explain(i)` | Return the current index and rate, the inclusive interval `[lo, hi]` and the decisions at the adjacent integers. |
+| `intervals(i)` | Return a fresh `Interval[]` snapshot of the whole domain in ascending order, or `null` if unavailable. The input stays where it was. |
+| `replace(i, rows)` | Replace one group with a fresh nonempty list. Its length can change. Passing the existing array again does nothing. |
+| `stats()` | Return counters and the current execution mode. See [planner diagnostics](planner.md). |
+
+A new file size changes the input. A new throughput measurement changes a row.
 
 ```ts
-care.setRate(12)
-const chosen = care.winner(0)           // 0, the daily plan wins a tie
-console.log(price(plans[chosen], 12))   // 264
+update.setRate(4)
+console.log(mirrors[update.winner(0)].name) // Nearby
 
-const nextTerm = [plans[0], { monthly: 300, daily: 0 }]
-care.replace(0, nextTerm)
-console.log(care.explain(0).above)      // { rate: 14, winner: 1 }
+const revised = [nearby, { ...distant, msPerMB: 10 }]
+update.replace(0, revised)
+update.setRate(5)
+console.log(update.intervals(0))
+// [{ winner: 0, lo: 1, hi: 6 }, { winner: 1, lo: 7, hi: 64 }]
+
+const chosen = revised[update.winner(0)]
+console.log(chosen.name, elapsed(chosen, 5)) // Nearby, 108
 ```
 
-Use `compile(selector, groups, rate, options?)` when your function already chooses an index from a whole group. With `compileScore(score, groups, rate, options?)`, your function scores one row. The latter defaults to the lowest score. For a score where larger is better, pass `kind: 'max'`. The first row wins an exact tie under these scoring rules. A selector with a different tie rule runs as written.
+When the distant link slows down, its first win moves to 7 MB. Keep the new list for subsequent price or time calculations. A saved `intervals` result still describes the old list.
 
-| Method | What it does |
+### Bounds and missing results
+
+`explain` and `intervals` request an interval table immediately. If the table exists, it covers the declared domain with no gaps. A row that never wins won't appear. Copying all intervals takes time proportional to the number of winners, so use `winner` for ordinary reads.
+
+| What you see | Meaning |
 | --- | --- |
-| `setRate(x)` | Set the number shared by every group. An invalid value throws before the rate changes. |
-| `winner(i)` | Return the winning row index in group i. |
-| `winners(out?)` | Return the indices for all groups in order. Supply an `Int32Array` to reuse a buffer. |
-| `explain(i)` | Give the winning range, inclusive, and the choices just outside it. This can build the interval table immediately. |
-| `intervals(i)` | Return a snapshot of all winning ranges in group i, ordered from lowest to highest rate. The live rate stays put. |
-| `replace(i, rows)` | Give group i a fresh, nonempty list. It can have a different number of offers. |
-| `stats()` | Show the current mode and counters, including how many times the original function ran. |
+| `above: null` with a numeric `hi` | The current winner holds through the top of your domain. The SDK says nothing about the next integer outside it. |
+| `below: null` with a numeric `lo` | The interval starts at the bottom of your domain. |
+| `lo: null, hi: null` | TwigJS has a choice for this input but no interval. `intervals(i)` returns `null` without calling the selector. |
 
-If `hi` is 20 and `above` is null, the offer wins through the last day you allowed. TwigJS makes no claim about day 21. If both `lo` and `hi` are null, it couldn't establish a range or you chose `direct`. See [why a range might be missing](recognition.md).
+For example, a patch sender can use the current choice even when it has no cutoff to display. [Debug a missing range](recognition.md).
 
-### Show the whole schedule
+### Options for one input
 
-For the new monthly price, the following call shows both options without changing the calendar.
+`domain` defaults to `[0, 4096]`. Its inclusive integer endpoints must lie between −1 billion and 1 billion and be at most one million apart. `promoteAfter` defaults to 6 and accepts integers from 1 through 254.
 
-```ts
-console.log(care.intervals(0))
-// [{ winner: 0, lo: 0, hi: 13 }, { winner: 1, lo: 14, hi: 20 }]
-```
-
-Each `Interval` includes both endpoints. The intervals cover the whole domain with no gaps or overlap. A row that never wins is absent. You get a new array on every call, so keep a copy if you want to compare prices before and after an edit. See the [fare guide](../examples/rail-pass.ts) for a complete example.
-
-Like `explain(i)`, this call can build an index immediately. Copying a schedule costs time proportional to its length. Use `winner(i)` for ordinary reads. If the index is unavailable or the strategy is `direct`, `intervals(i)` returns null without running the selector.
-
-### Options
-
-`domain` defaults to `[0,4096]`. Its endpoints must be integers between −1 billion and 1 billion, at most one million apart. `promoteAfter` is an integer from 1 to 254 and defaults to 6. The [planner guide](planner.md) explains what counts as a miss and how the threshold adapts.
-
-| `strategy` | When to try it |
+| `strategy` | Behavior |
 | --- | --- |
-| `auto` | The default. Let the runtime observe which groups your users actually visit. |
-| `pages` | Prepare all the intervals now, then look up individual groups as needed. |
-| `events` | Keep the current choices handy for a screen that shows most rows after each small change. |
-| `direct` | Run the original function on every read. Useful for checking results. |
+| `auto` | Default. Start with the original function and build tables for groups that see repeated misses. |
+| `pages` | Build eligible tables up front. Look up an interval when a group is read. |
+| `events` | Build tables up front and track changes across groups as the input moves. Large jumps can be expensive. |
+| `direct` | Call the original function on each read. Useful for comparison tests. |
 
-## Several changing numbers
+## Several inputs for one list
 
-`compileVector(score, rows, inputs, { domain, kind? })` takes **one list** of candidates. In the [airport example](../examples/airport.ts), each trip has a passenger count and a number of parking days. Both matter to the same choice. The [scanner](../examples/edge-inference.ts) does the same thing with two delays measured in milliseconds.
+A warehouse has two variable waits. East takes a lift once. West crosses an aisle twice. We count the same wait at each crossing. The bypass takes a fixed 65 seconds.
 
 ```ts
 import { compileVector } from '@twigjs/decision'
 
-type Fare = { flat: number; ticket: number; parking: number }
-type Trip = { people: number; days: number }
-const fares = [
-  { flat: 0, ticket: 20, parking: 0 },
-  { flat: 10, ticket: 0, parking: 12 }
+type Route = { travel: number; lifts: number; crossings: number }
+type Waits = { lift: number; crossing: number }
+const routes = [
+  { travel: 39, lifts: 1, crossings: 0 }, // East
+  { travel: 42, lifts: 0, crossings: 2 }, // West
+  { travel: 65, lifts: 0, crossings: 0 }  // Bypass
 ]
-const trip = compileVector(
-  (f: Fare, t: Trip) => f.flat + f.ticket * t.people + f.parking * t.days,
-  fares,
-  { people: 2, days: 5 },
-  { domain: { people: [1, 5], days: [1, 14] } }
-)
+const seconds = (r: Route, w: Waits) =>
+  r.travel + r.lifts * w.lift + r.crossings * w.crossing
 
-console.log(trip.explain().counterexample) // { inputs: { people: 3, days: 4 }, winner: 1 }
-trip.setInputs({ people: 3, days: 4 })
-console.log(trip.winner())                 // 1, drive
+const pick = compileVector(seconds, routes, { lift: 10, crossing: 6 }, {
+  domain: { lift: [0, 40], crossing: [0, 20] }
+})
+
+console.log(pick.explain())
+// { winner: 0, radius: 1, ranges: { lift: [0, 15], crossing: [4, 20] },
+//   counterexample: { inputs: { lift: 12, crossing: 4 }, winner: 1 } }
 ```
 
-Supply every named input to `setInputs`. Use 1 to 64 integer coordinates with domain endpoints between −1 billion and 1 billion. With `kind: 'max'` the largest score wins.
+`ranges.lift` holds the crossing wait fixed at 6. `ranges.crossing` holds the lift wait fixed at 10. You can't combine those ranges. At a 12-second lift wait and a 4-second crossing wait, East takes 51 seconds and West takes 50.
 
-`replace(newRows)` prepares coefficients for the new list. `stats()` distinguishes syntax recognition from successful numeric checks and counts cache hits. `explain()` can run additional scans to check the closest change. Read [how to interpret a radius](geometry.md) before using separate ranges together.
-
-### How much uncertainty can I allow?
-
-`explain()` starts from the current inputs and finds a nearest switch. Use `stability(box)` when you already know the ranges you want to check. For example, the group traveling to the airport might have two or three people, and the parking reservation could change.
+`radius: 1` means both waits can move by a second in either direction without changing the result. For unequal tolerances use `stability`.
 
 ```ts
-trip.setInputs({ people: 2, days: 5 })
-const original = trip.stability({ people: [2, 3], days: [5, 7] })
-console.log(original.stable) // true, the train always wins here
+const usual = pick.stability({ lift: [8, 11], crossing: [4, 8] })
+console.log(usual.stable) // true
 
-const earlier = trip.stability({ people: [2, 3], days: [4, 7] })
-console.log(earlier.counterexample) // { inputs: { people: 3, days: 4 }, winner: 1 }
-console.log(trip.winner())          // 0, the original trip hasn't moved
+const longer = pick.stability({ lift: [8, 12], crossing: [4, 8] })
+if (longer.stable === false) {
+  console.log(longer.counterexample.inputs) // { lift: 12, crossing: 4 }
+}
+console.log(pick.winner()) // 0, the check didn't move the live input
+
+pick.setInputs({ lift: 12, crossing: 4 })
+console.log(pick.winner()) // 1
 ```
 
-Give each named input an inclusive pair of integers within its declared domain. A missing coordinate or reversed pair throws. The box can exclude the current point. The question is always whether the **current** winner holds everywhere inside the requested box.
+The [route example](../examples/robot-picking.ts) checks all 861 pairs by adding up the individual legs of each route.
 
-| `stable` | What you can conclude |
+### Vector methods and options
+
+| Method | Contract |
 | --- | --- |
-| `true` | Every point in the box has the same winner. The SDK retains a copy of the last successful box for future reads. |
-| `false` | `counterexample` gives a point inside the box and the actual winner there. Another point could be closer. |
-| `null` | The original function determines the current winner. No guarantee is available for the box. |
+| `setInputs(point)` | Supply every named coordinate. Invalid input throws before the current point changes. |
+| `winner()` | Return the current row index. A previously checked region may answer the read. |
+| `explain()` | Return the winner, single-axis ranges, joint radius and a nearest change when one exists. Can run more than one scan. |
+| `stability(box)` | Check whether the current winner holds at every integer point in the box. Return `winner`, `stable` and `counterexample`. |
+| `replace(rows)` | Recompute coefficients for the new list and clear the cached radius and the last successful box. |
+| `stats()` | Report `recognized`, `optimized` and `reason` along with counts of scans, reuses and replacements (`repairs`). |
 
-The result also includes the current `winner`. The counterexample is null unless `stable` is false. `replace` clears both the remembered box and the radius. A successful check costs a comparison against each rival. Use it when many future reads may fall inside those bounds, or when you need the guarantee itself.
+`domain` is required. Use 1 to 64 named integer inputs, with inclusive endpoints between −1 billion and 1 billion. A box supplies exactly one pair per coordinate, inside its declared domain. It can exclude the current point. A missing coordinate or reversed pair throws.
+
+`stable: true` allows reuse inside the checked box. TwigJS remembers the last successful box. `stable: false` includes a point inside the box and the actual winner there. Use `explain()` for the *nearest* change. `stable: null` means TwigJS couldn't establish a guarantee. In both the true and null cases the counterexample is null.
+
+A radius of `Infinity` means the winner holds throughout the declared domain. A null radius means bounds are unavailable. Check before serializing an explanation because `JSON.stringify` writes both values as `null`. [How we compute the bounds](geometry.md)
 
 ## Data contract
 
-Use plain records in dense, nonempty arrays. TwigJS borrows the rows you pass it. If you change a price in place, old results may still be cached. Make a new record, put it in a new array and call `replace` for every group affected.
+Use dense, nonempty candidate arrays and plain records. TwigJS borrows your rows. Allocate a new object for every changed row and a fresh array for each affected group. In-place edits can leave a stale winner.
 
-Keep functions synchronous and pure. The same arguments should always get the same answer. Avoid getters, proxies, custom array methods and changing values captured from the surrounding scope. Use trusted code only. TwigJS can execute your function, and its exceptions reach the caller.
+Use trusted, synchronous functions with no side effects. A cache hit can skip a call entirely. Avoid getters, proxies, custom array methods and mutable values captured from the surrounding scope. Exceptions from your function reach the caller.
 
-For a score written as a constant $a$ plus a weighted sum of inputs, the SDK checks this bound at **each intermediate step**. The input limits for coordinate $j$ are $L_j$ and $U_j$.
+For a score with fixed part $a$ and weights $b_j$, we check this bound at every intermediate step. The limits $L_j$ and $U_j$ come from the declared domain.
 
-$$|a| + \sum_j |b_j|\max(1, |L_j|, |U_j|) \le 2^{49}$$
+$$|a| + \sum_j |b_j|\max(1, |L_j|, |U_j|) \le 2^{49}.$$
 
-That leaves room for exact differences and the one-unit adjustment needed to break ties. A fractional field or an intermediate outside the bound sends the group back to the original function. So does a single-input group with more than 65,536 rows. [The cents example](../examples/exact-money.ts) shows why the SDK leaves rounding to you.
+The bound leaves room for exact differences and the one-unit tie adjustment. If a score reads a fractional field from a row or an intermediate exceeds the bound, TwigJS falls back to your function. A fractional rate or coordinate is an invalid input and throws. The single-input builder also declines groups with more than 65,536 rows. For currency, decide where to round before choosing units. See [dollars and cents](../examples/exact-money.ts).

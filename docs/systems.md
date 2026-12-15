@@ -1,8 +1,8 @@
-# Would you compress this upload?
+# Hardware and networking decisions
 
-A gateway has 1,024 pressure readings to send. The next batch will have different readings, so it has to compress each batch from scratch. Is sending fewer bytes worth the time spent on both ends?
+A gateway has 1,024 pressure readings to send. Each batch is different, so we pay for compression every time. How slow does the link have to be for gzip to save time?
 
-You can answer part of that question on your laptop. Build TwigJS once, then run the [compression example](../examples/compression.mjs).
+The [compression example](../examples/compression.mjs) measures a gzip round trip on your machine. Build TwigJS once, then try it on the sample readings and a file of your own.
 
 ```sh
 node examples/compression.mjs
@@ -11,7 +11,7 @@ node examples/compression.mjs README.md
 
 The first command generates the readings. The second uses a file of your choice, up to 1 MiB. Both run offline. Try a file you've already compressed. It may get bigger.
 
-## How much time can gzip spend?
+## Turning bytes saved into a time budget
 
 In one set of runs, a 48,319-byte JSON batch shrank to 6,208 bytes. That's 42,111 bytes we can skip sending.
 
@@ -48,7 +48,7 @@ console.log(upload.explain(0).above)    // { rate: 9, winner: 1 }
 
 Raw wins by **109 nanoseconds**. That's a reason to measure again before changing a production policy. TwigJS can tell you exactly where the formula flips. It can't promise that tomorrow's measurements will land on the same side.
 
-### What happened over 12 runs?
+### Comparing the median with the slow tail over 12 runs
 
 We started a fresh Node process for each run on Linux x64 with Node 24.24.0. Each process warmed up five times, then timed 41 complete gzip level 1 and gunzip pairs. The timer includes buffer allocation inside those calls. We verified that each decoded buffer matched the input after stopping the timer.
 
@@ -64,9 +64,9 @@ The [per-run measurements](../results/v0.2/compression.csv) include the median a
 
 We measured the codec and modeled transmission. We used elapsed time on one machine for both endpoints and assumed each stage finishes before the next one starts. No network traffic was timed. These numbers say nothing about how fast TwigJS runs. [The SDK benchmarks](../BENCHMARKS.md) measure that separately.
 
-In a real deployment, measure compression on the gateway and decompression on the receiver. If they overlap with transmission, time the complete pipeline. A cached download may have paid the compression cost hours ago. Charging it on every request would give the wrong answer.
+In a real deployment, measure compression on the gateway and decompression on the receiver. If they overlap with transmission, time the complete pipeline. A cached download may have paid the compression cost hours ago. Charging it on every request would give the wrong answer. If you only pay for bytes, the [dashboard guide](dashboard.md) shows how to price a message from its serializer.
 
-## Would a nearby download mirror finish sooner?
+## Picking a mirror for a software update
 
 The [updater](../examples/download-mirror.ts) can fetch a release from either of two mirrors. The nearby one starts sending after 8 ms at 50 MB/s. The other takes 68 ms to get going and then delivers 200 MB/s. Here MB means a million bytes.
 
@@ -80,7 +80,7 @@ After a slowdown to 100 MB/s, that 5 MB file now takes 118 ms from the distant m
 
 Try this with a trace from your updater. Group similar requests by connection state. An existing connection may have very little startup cost. Keep a later set of downloads aside to check how often the faster mirror in the model actually finishes first.
 
-## Can I send fewer bytes and still finish later?
+## Fixed-size radio frames
 
 A radio on a fixed schedule gets one 450 µs slot per frame. It can fit eight ordinary readings in a frame, or twelve if it spends 180 µs packing the batch first. These are illustrative radio settings.
 
@@ -92,7 +92,7 @@ A radio on a fixed schedule gets one 450 µs slot per frame. It can fit eight or
 
 The ninth reading pushes the raw batch into a second slot. At thirteen, both formats take two slots. [The packet example](../examples/packet-batching.ts) uses `Math.ceil` to count them. TwigJS keeps the original calculation and returns null bounds. Guessing a single switch from the results at 8 and 13 would miss every win in between.
 
-## Which hardware should run the job?
+## Using measurements from your own devices
 
 **An image worker.** In [the thumbnail example](../examples/gpu-batch.ts), an idle GPU saves 150 µs per image after transfers. Its 2,400 µs setup cancels those savings at 16 images. With 3,000 µs of work ahead of you, it takes 36 images just to tie. Measure the time until pixels are available to the caller. Stopping the timer when the GPU accepts the job leaves most of the work out.
 

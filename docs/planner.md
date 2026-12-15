@@ -1,65 +1,87 @@
-# One quote or the whole table?
+# Updating a quote table
 
-You're ordering 60 flyers for a school fundraiser. The copy shop charges 18 cents a sheet. A print shop charges $6 to set up the job, then 6 cents a sheet. For the small flyers, the print shop saves $1.20. For larger posters, its setup fee is high enough that the copy shop still wins.
+On a print order screen, the quantity field controls prices for flyers and posters. When the user changes the quantity, both prices move. When a shop changes its setup fee for flyers, the poster quotes are still good.
 
-If a parent asks about just the flyers, call `jobs.winner(0)`. If you're updating the entire price comparison as the quantity changes, call `jobs.winners()`.
+We use separate groups for those two products. Each group lists the local copy shop first and the print shop second. Prices are in cents.
 
 ```ts
 import { compileScore } from '@twigjs/decision'
 
-type Quote = { setup: number, perCopy: number }
+type Quote = { setup: number; perCopy: number }
 const flyers = [{ setup: 0, perCopy: 18 }, { setup: 600, perCopy: 6 }]
 const posters = [{ setup: 0, perCopy: 30 }, { setup: 1800, perCopy: 10 }]
-const jobs = compileScore(
-  (q: Quote, copies: number) => q.setup + q.perCopy * copies,
-  [flyers, posters], 60, { domain: [1, 500] }
-)
+const price = (q: Quote, copies: number) => q.setup + q.perCopy * copies
+const jobs = compileScore(price, [flyers, posters], 60, { domain: [1, 500] })
 
-const at60 = jobs.winners()          // [1, 0]
-const screen = new Int32Array(2)
-jobs.setRate(90)
-jobs.winners(screen)                // [1, 0]
-jobs.setRate(91)
-jobs.winners(screen)                // [1, 1]
+const at60 = jobs.winners()
+console.log([...at60])                   // [1, 0]
+console.log(price(flyers[at60[0]], 60))  // 960
 ```
 
-At 90 posters either shop charges $27. The copy shop comes first, so the recommendation changes at 91. Both bills still change with each copy. Use the winning index to look up the quote and calculate the price at the new quantity.
+The print shop wins the 60-flyer order at 960 cents. The local shop charges 1,080. **The index tells you which quote to price.** Use the current quantity to calculate the amount you display.
 
-`at60` is a snapshot. The next call to `winners(screen)` overwrites the same buffer and returns it. The buffer must be an `Int32Array` with at least one slot per group. Extra slots keep their values. If every group has an event index, TwigJS copies the current winners. Otherwise it resolves each group individually. Even the copy takes time proportional to the number of groups.
+## Read the rows on screen
 
-## When the shop changes its price
-
-The print shop raises the flyer setup fee to $9.60. At 60 copies the new total is $13.20. The copy shop still charges $10.80.
+For a flyer detail page, call `jobs.winner(0)`. For the full table, call `jobs.winners()`. If the user drags a slider, you can reuse the same output buffer for each redraw.
 
 ```ts
-jobs.replace(0, [flyers[0], { ...flyers[1], setup: 960 }])
-jobs.setRate(60)
-jobs.winners(screen)                // [0, 0]
-console.log(jobs.explain(0).above)  // { rate: 81, winner: 1 }
+const screen = new Int32Array(2)
+function redraw(copies: number) {
+  jobs.setRate(copies)
+  jobs.winners(screen)
+  return price(posters[screen[1]], copies)
+}
+
+console.log(redraw(90), screen[1])  // 2700, 0
+console.log(redraw(91), screen[1])  // 2710, 1
+console.log([...at60])              // [1, 0]
 ```
 
-Only the flyer quotes changed. TwigJS drops that group's old boundaries and keeps the poster calculation. Always pass a fresh array with new records for the changed offers. Mutating an existing record can leave the old answer in the cache.
+At 90 posters both shops charge 2,700 cents. The local shop keeps the tie. The next copy tips the order to the print shop.
 
-Try [the print shop example](../examples/print-shops.ts) to see how a replacement works with an event index.
+`winners()` returns a fresh snapshot. `winners(screen)` writes into the supplied `Int32Array` and returns it. Give it at least one slot per group. Extra slots stay untouched. If you keep a history for undo, copy the buffer before the next redraw.
 
-## What auto mode watches
+## Replace a quote without rebuilding the table
 
-By default, TwigJS starts with your function. It remembers the last requested quantity for each recognized group. Reading the same quantity repeatedly won't push the group toward compilation. On the sixth miss it tries to find every quantity where the choice changes. Set `promoteAfter` to adjust the initial threshold, or call `explain(i)` or `intervals(i)` to request the intervals immediately.
+The print shop raises its flyer setup fee from 600 to 960 cents. Keep a reference to the new rows for rendering, then pass the same list to `replace`.
 
-If you replace a group again in fewer than twice its current threshold of rate changes, TwigJS doubles the threshold for that group. It stops at four times the initial setting or 254, whichever is smaller. A longer interval between replacements resets the threshold. This trades extra calls to your original function for fewer discarded interval tables.
+```ts
+const revised = [flyers[0], { ...flyers[1], setup: 960 }]
+jobs.replace(0, revised)
+jobs.setRate(60)
+console.log(price(revised[jobs.winner(0)], 60))  // 1080, local shop
+console.log(jobs.explain(0).above)               // { rate: 81, winner: 1 }
+console.log(jobs.explain(1).above)               // { rate: 91, winner: 1 }
+```
 
-When you read at least 75% of the groups for several consecutive updates, TwigJS considers indexing all the points where a winner changes. At least half the groups must have compiled. The domain span must be at most 65,536, and the total number of crossings must be at most four times the group count.
+The print shop now charges 1,320 cents for 60 flyers. It first saves money at 81. The poster switch stays at 91.
 
-With the index, a step from 90 to 91 only updates the groups whose winner changes there. Eight consecutive updates with less than 75% coverage switch the index off. Frequent edits or costly jumps can also switch it off. In that case the planner waits for 32 quiet updates before it starts counting dense reads again. Each group's intervals survive the switch.
+Passing the old array back to `replace` does nothing. Mutating a row in place can leave a stale winner in the cache. Allocate a fresh array and a new object for each changed row. The [print shop example](../examples/print-shops.ts) checks the same edit with `strategy: 'events'`.
 
-## What to look for in your app
+## Watch the planner change modes
 
-Run `node examples/activity.ts` after building. The [example](../examples/activity.ts) switches from a table of 80 products to one detail page. Watch `mode` change as the number of visible products falls.
+Run `node examples/activity.ts` after building. The [example](../examples/activity.ts) shows all 80 products for the first twelve quantities, then opens one product. With the default settings, these are the interesting points in the log.
 
-| Signal in `jobs.stats()` | A useful next experiment |
-| --- | --- |
-| `built` keeps climbing while `retained` stays low | Check how often your app sends replacements. If quotes expire quickly, try a higher `promoteAfter`. |
-| `switches` grows every few updates | Replay the session with `strategy: 'pages'` and then `'events'`. Pages do the lookup when you read. Events do work as the input changes, including when nobody reads. |
-| `referenceCalls` is high | Look at `recognized` and `declined` before tuning anything. [Check why a range is missing](recognition.md). |
+| Quantity | Visible groups | `mode` | `retained` | What happened |
+| ---: | ---: | --- | ---: | --- |
+| 1 | 80 | `demand` | 0 | First read of each group |
+| 6 | 80 | `demand` | 80 | Each group now has a table of winning intervals |
+| 7 | 80 | `events` | 80 | The planner indexed the boundaries across groups |
+| 13 | 1 | `events` | 80 | The user opened a detail page |
+| 21 | 1 | `demand` | 80 | The shared index is gone. The interval tables remain |
 
-Time the original function too. Replay the same edits and reads, starting the clock before you build the controller. For a one-off order of 60 flyers, a plain comparison is probably all you need.
+In `demand` mode TwigJS looks up a group's interval when you read it. With the shared event index, `setRate` walks the integer steps between the old and new quantities and updates winners at the boundaries it crosses. A jump from 1 to 500 still visits the intervening steps. If every group has an indexed answer, `winners(screen)` copies the current indices. That copy still takes time proportional to the group count.
+
+## Tuning auto mode
+
+The following details describe the [0.3 planner](../src/index.ts). The counters in `stats()` help distinguish expensive table construction from expensive updates.
+
+**Per-group cost.** A recognized group remembers its last answer at the same quantity. By default, the sixth cache miss triggers an attempt to build all its intervals. Reading the same quantity six times doesn't count. Use `promoteAfter` to change the threshold. Both `explain(i)` and `intervals(i)` ask for a build immediately, so keep them out of the render loop unless the screen needs that information.
+
+If `built` keeps increasing while `retained` stays low, look at `repairs`. TwigJS counts how many quantity changes separate two replacements of the same group. If that count is less than twice the current threshold, the planner doubles the threshold. It caps the result at four times the initial value or 254, whichever is lower. A longer gap resets it. Other groups keep their own thresholds.
+
+**Shared index cost.** Each change of quantity closes the previous round of reads. Reading at least 75% of groups counts as a dense round. In a quiet workload, `promoteAfter` consecutive dense rounds can turn on the event index. At least half the groups must have tables. The domain span must be at most 65,536 and the total number of boundaries at most four times the group count.
+
+Eight consecutive sparse rounds drop the index. Repeated costly changes can also drop it, for example when the slider jumps a long way or many groups get replaced. After that cost trigger, the planner requires 32 quiet updates to clear its cooldown.
+
+If `switches` keeps climbing, replay the same reads and edits with `pages` and `events`. Both strategies build eligible tables up front. If `referenceCalls` stays high, [check the selector and its data](recognition.md) before tuning. Start timing before `compileScore` and include the cost of every replacement. For a screen that only quotes one order, time a direct loop too.
