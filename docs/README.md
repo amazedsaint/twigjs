@@ -53,6 +53,9 @@ That took 20,002 calls up front. For one shopper, compare two totals. To show ev
 
 | What changes? | Guide |
 | --- | --- |
+| A put gets more expensive | [Run the finance examples](finance.md) or [try two errors together](expected.md) |
+| A portfolio drifts | [Move whole lots](portfolio.md) or [replay a trading rule](rebalance.md) |
+| A model revises its probabilities | [Use a Jev-style forecast](jev.md) |
 | A supplier sends a new quote | [Update the list of quotes](planner.md) |
 | Several inputs move at once | [Check a range of travel times](geometry.md) |
 | A hedge gets more expensive | [Compare scenarios](quant.md) and [verify the result](quant-math.md) |

@@ -4,7 +4,29 @@ If you just need a winner, time a loop first. On the [shuttle](#robot-shuttle-re
 
 These are recorded runs. Compare methods **within a table**. Machines and workloads differ. After [setup](README.md#quick-start), use the command in each section to rerun it with your checkout.
 
-[Rolling fees](#rolling-fees) · [Error radius](#how-much-error-changes-a-decision) · [Large jumps](#jumping-over-empty-ranges) · [Hedges](#hedging-a-rate-move) · [GB10](#depth-frames-on-the-gb10) · [Radio](#radio-batches) · [Shuttle](#robot-shuttle-replay) · [Earlier versions](#interval-construction-in-03)
+[Finance](#finance) · [Rolling fees](#rolling-fees) · [Error radius](#how-much-error-changes-a-decision) · [Large jumps](#jumping-over-empty-ranges) · [Hedges](#hedging-a-rate-move) · [GB10](#depth-frames-on-the-gb10) · [Radio](#radio-batches) · [Shuttle](#robot-shuttle-replay) · [Earlier versions](#interval-construction-in-03)
+
+## Finance
+
+Start with parsed data. Each trial includes constructing the plan and writing all requested answers. The Treasury runs include pricing the historical moves. We rotate method order, check every output after timing and report medians of 15 trials on Node 24.24, x64. The process is warm. These are small local workloads.
+
+| Work per trial | Comparison | TwigJS |
+| --- | ---: | ---: |
+| All 13,509 hedge regrets | 0.380 ms, pair maxima | 0.613 ms, verified proof |
+| Same, plus a [minimal set of dates](docs/support.md) | | 3.147 ms including selection and verification |
+| [Net result at all 1,501 fees](docs/rebalance.md) | 24.01 ms, daily loop | 5.57 ms, 19 trading paths |
+| [Butterfly](docs/expiry.md), 201 choices | 0.894 ms, price grid | 0.042 ms, verified strikes |
+| [18 feasible allocations](docs/portfolio.md#try-248-historical-moves), 501 fees | 0.211 ms, exhaustive | 0.290 ms, branch and bound |
+| 118,755 synthetic allocations, 51 fees | 6.52 ms, exhaustive | 1.94 ms, branch and bound |
+
+The dates explain a decision. Finding them costs more than computing the regrets directly. Both direct Treasury loops take pairwise maxima before applying fees. The trading loop shares those maxima across all fees each day, tracks holdings separately for each fee and stops checking a candidate once it cannot win. Both methods pay the final exit.
+
+For this exact butterfly a handwritten formula wins at **0.0016 ms**. It already knows the maximum payout and the endpoints. Use it if that's your entire book.
+
+The allocation baseline reuses running scenario sums and keeps only the best portfolio for each turnover. Both implementations return copies of the lot counts. TwigJS scored 701 complete allocations in the mixed synthetic case. Order matters. On a separate synthetic menu, reversing the assets changed that count from 1,136 to 21. No commercial solver comparison was run.
+
+`npm run bench:finance` · [Source](bench/finance.mjs) · [Samples](results/v0.7/finance.json)
+`npm run bench:allocation` · [Source](bench/allocation.mjs) · [Samples](results/v0.7/allocation.json)
 
 ## Rolling fees
 

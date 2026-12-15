@@ -153,3 +153,14 @@ export function compileCappedHedge(book: readonly Hedge[], shocks: readonly Shoc
     intervals: () => bands.map(b => ({ ...b }))
   }
 }
+
+export { compileExpectedLoss, verifyExpectedLoss } from './expected.js'
+export type { ExpectedRow, ExpectedDecision, ExpectedBand, ExpectedProof, ExpectedFailure, ErrorBudget } from './expected.js'
+export { compileExpiry, verifyExpiry } from './expiry.js'
+export type { ExpiryLeg, ExpiryPosition } from './expiry.js'
+export { compileRebalance } from './rebalance.js'
+export type { RebalanceRow } from './rebalance.js'
+export { compilePortfolio } from './portfolio.js'
+export type { PortfolioAsset, PortfolioDecision, PortfolioBand } from './portfolio.js'
+export { auditRegretSupport, verifyRegretSupport } from './support.js'
+export type { RegretSupport, SupportWitness } from './support.js'

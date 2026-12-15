@@ -161,7 +161,34 @@ An infinite radius covers the domain. A null radius means unknown. `JSON.stringi
 
 ## Quant
 
-Import from `@twigjs/decision/quant`. The root also exports `compileRegret` and `verifyRegret` for uses such as [robot tuning](../examples/robot-regret.mjs).
+Import from `@twigjs/decision/quant`. [Pick a finance example](finance.md) by its objective. The root also exports `compileRegret`, `verifyRegret`, `compileExpectedLoss` and `verifyExpectedLoss` for uses such as [robot tuning](../examples/robot-regret.mjs).
+
+### Weighted outcomes
+
+`compileExpectedLoss(rows, weights, [lo, hi])` minimizes weighted mean loss. A row is `{ name, losses, slope }` with **one integer slope per action**. Use nonnegative integer weights with sum `W` between 1 and 1,000,000,000. Zero-weight outcomes can receive weight. Ties go to the earliest row. [Worked put](expected.md) · [Parcel review](jev.md)
+
+| Call | What it returns |
+| --- | --- |
+| `winner(fee)` | Nominal winner index at this integer fee. |
+| `explain(fee)` | Index, `numerator` and `total` for the winning mean loss, plus the largest safe weight transfer `radius` with costs fixed. If no transfer can flip the choice, the radius is `W`. Otherwise `counterexample` gives weights at the first reversal, the count moved and the actual winner. |
+| `intervals(budget?)` | Inclusive ranges. `winner: null` means allowed changes can flip the choice. |
+| `certify([a,b], budget?)` | One winner for the entire subrange with a threshold proof, or a counterexample relative to the unperturbed winner at `a`. Its `losses` exclude the fee. |
+| `verifyExpectedLoss(rows, weights, [a,b], budget, proof)` | Boolean check against the original input. An invalid table or budget throws. |
+
+The budget `{ moves, error }` defaults both fields to zero. Move up to `moves` units of weight between outcomes, preserving the total, and change each loss cell independently by at most `error` in either direction. Use integers with `0 ≤ moves ≤ W` and `0 ≤ W × error ≤ 2^48`. Slopes stay fixed.
+
+Fees are signed 32-bit integers. Require `rows² × outcomes ≤ 2,000,000` and `W × (abs(loss) + max(1, abs(lo), abs(hi)) × abs(slope)) ≤ 2^48` per cell. [Derivation](expected.md#why-the-certificate-works)
+
+### Finance tools
+
+| Function | Inputs and outputs |
+| --- | --- |
+| [`compileExpiry(book, spots, fees)`](expiry.md) | Stock and vanilla option positions on one underlying at one expiration. Price the endpoints and interior strikes. Read `spots()`, `intervals()`, `explain(fee)` or `worstLoss(row, fee)`. Check `verifyExpiry(book, spots, fees, plan.certificate())`. |
+| [`compilePortfolio(assets, fees, options?)`](portfolio.md) | Integer lots with bounds and optional `maxTurnover`. Read `allocation(fee)`, `explain(fee)`, `intervals()` or `stats()`. An infeasible allocation returns `null`. Exceeding the search limit throws. |
+| [`compileRebalance(rows, lookback, fees, lag?)`](rebalance.md) | Dated pre-fee losses and target holdings. `intervals()` partitions the fees by entire trading path. `explain(fee)` gives the ledger including the final close. |
+| [`auditRegretSupport(rows, fees)`](support.md) | Select a subset preserving every row’s worst regret. `minimum` requires a necessity witness per retained scenario. Check `verifyRegretSupport(rows, fees, audit)` against the full input. |
+
+Pass inclusive integer pairs for `spots` and `fees`. Use nonnegative fees for trading, portfolio and expiry plans. Each linked guide lists its units and limits.
 
 ### One fee, several scenarios
 

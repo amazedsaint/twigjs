@@ -1,0 +1,44 @@
+h1 { font-size: clamp(2.6rem, 5.2vw, 4.15rem); }
+.lead { max-width: 760px; }
+.plot .top { gap: 12px; }
+.plot .top:not(:first-child) { margin-top: 24px; }
+output { white-space: nowrap; color: var(--green); font-size: 1.15rem; font-weight: 650; }
+input[type="range"] { width: 100%; height: 28px; margin: 5px 0 0; accent-color: var(--green); }
+.explanation { padding: 18px 0; margin: 18px 0; }
+#guarantee { display: block; color: var(--mint); font-size: 1.32rem; margin-bottom: 4px; }
+.check { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; }
+.check b { white-space: nowrap; font-weight: 620; }
+.check + .check { margin-top: 6px; }
+h2 { margin-bottom: 6px; }
+.put { --paint: var(--violet); }
+.open { --paint: repeating-linear-gradient(120deg, #e7b467 0 4px, #f6d49e 4px 8px); }
+.shares { --paint: var(--green); }
+#track { position: relative; display: flex; height: 12px; margin: 23px 0 16px; }
+#track span { background: var(--paint); }
+#track span:first-child { border-radius: 6px 0 0 6px; }
+#track span:last-child { border-radius: 0 6px 6px 0; }
+#track::after {
+  content: ''; position: absolute; left: var(--spot); top: -6px; transform: translateX(-50%);
+  width: 4px; height: 24px; background: var(--ink); border-radius: 3px; box-shadow: 0 0 0 2px #fff;
+}
+#bands { display: flex; gap: 10px; }
+#bands button { flex: 1; padding: 10px; font-size: .94rem; font-weight: 400; }
+#bands strong { display: block; font-weight: 650; }
+#bands strong::before {
+  content: ''; display: inline-block; width: .75em; height: .75em; margin-right: .45em;
+  background: var(--paint); border-radius: 3px;
+}
+#bands button[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--ink); border-color: transparent; }
+:focus-visible { outline: 3px solid #176ccc; outline-offset: 3px; }
+.answer :focus-visible { outline-color: white; }
+table { margin-top: 10px; }
+tbody tr:last-child { background: #e6ede6; font-weight: 650; }
+tbody tr:last-child th:first-child { padding-left: 6px; }
+tbody tr:last-child td:last-child { padding-right: 6px; }
+.note { margin-top: 22px; }
+@media (max-width: 590px) {
+  #bands { flex-direction: column; gap: 6px; }
+  #bands button { display: flex; align-items: center; justify-content: space-between; font-size: .86rem; }
+  .plot .top:not(:first-child) { margin-top: 16px; }
+  .check { font-size: .83rem; }
+}

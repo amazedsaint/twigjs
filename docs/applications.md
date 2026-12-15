@@ -2,7 +2,11 @@
 
 After [setup](../README.md#quick-start), run `npm run cases` or pick a section below. See the [example index](../examples/README.md) to run one file at a time. The inputs are illustrative unless we link to measurements or records.
 
-For the [hedging examples](quant.md), run `npm run cases -- quant`. The Treasury yields are historical. The positions are fictional.
+For the [finance examples](finance.md), run `npm run cases -- quant`. The Treasury yields are historical. The positions are fictional.
+
+## Shipping
+
+Run `node examples/jev-choice.mjs`. Increase the chance of losing a parcel from 10% to 20% and leave the most likely outcome unchanged. [See why the $15 review now pays for itself](jev.md).
 
 ## Hardware
 
@@ -12,7 +16,7 @@ For a device with a deadline, see why [splitting ten readings 7 + 3](can.md) tak
 
 ## Robotics
 
-`npm run cases -- robotics` replays the [shuttle simulations](robotics.md). Try the [10 mm overshoot limit](robotics.md#overshoot) or [choose one setting across runs](robotics.md#choosing-a-setting-when-the-runs-disagree). The two warehouse examples below use made-up trips.
+`npm run cases -- robotics` replays the [shuttle simulations](robotics.md). Try the [10 mm overshoot limit](robotics.md#overshoot) or [choose one setting across runs](robotics.md#choosing-a-setting-when-the-runs-disagree). For a shift with 60 heavy sets, [change the job mix](jev.md#when-you-already-know-the-counts) and see why five swaps are safe for the ranking and six can change it. The two warehouse examples below use made-up trips.
 
 ### The lift or the west aisle?
 

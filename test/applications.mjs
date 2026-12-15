@@ -8,7 +8,9 @@ const cases = {
   quant: ['Checked all 1,501 invoice fees.', 'Fee 2 through 3 → Reduce', 'Fee 4 through 15 → Hold',
     '248 observed moves, 9 hull vertices.', 'Worst gap at $25 per lot: 1730 dollars on 2025-08-01',
     '251 1500 No eligible hedge', 'Next-day regret exceeded the training maximum on 4 days.',
-    'Wing prices alone select cash.'],
+    'Wing prices alone select cash.', 'Shares hold from 119 cents.', 'Checked 804201 spot and fee combinations.',
+    'All 51 fees matched exhaustive pricing.', 'Whole path unchanged from 7 to 30',
+    '3 dates retained. Minimum proved? true', 'Checked 13509 hedge and fee combinations.'],
   hardware: ['16-byte packets at 840 µs: 4 frames', '20-byte packets at 840 µs: 3 frames',
     '10 readings: packed 7+3 in 474 µs', '11 readings miss the deadline',
     '1024x768 changed from x925 to mapped', 'p50 10/11 resolutions kept the same winner',
@@ -18,13 +20,14 @@ const cases = {
   robotics: ['Both engines agree on 403 of 404 choices.', '367 PhysX choices hold',
     'Its peak sampled overshoot is 34.607 mm.', '10 mm limit: 0–40 heavy sets → 110, 41–100 heavy sets → 120',
     '0–43 → 110, 44–100 → 120', '404 workloads checked. 12 had no gain that won in every run.',
-    'East 51 s', 'West 50 s', 'Extra travel for the shift: 92 m'],
+    '60 heavy sets → gain 120 · survives 5 swaps', 'East 51 s', 'West 50 s', 'Extra travel for the shift: 92 m'],
   simulations: ['11–40 seeks: Save every 60 frames.', '41–240 seeks: Save every 30 frames.',
     'Cart due at 27 s. Labels run out at 26 s.'],
   web: ['The index wins from filter 6.', 'The index wins from filter 5.',
     '37 changes. Patch 920 B, snapshot 920 B. Send snapshot.'],
   business: ['0–40%: order 48', '41–60%: order 60', '61–100%: order 72',
-    'Ship 4 from the store and 6 from the depot for $61.80']
+    'Ship 4 from the store and 6 from the depot for $61.80',
+    'confidence 0.40 → Ship · first reversal at 501', 'confidence 0.40 → Review · first reversal at 500']
 }
 
 for (const [topic, lines] of Object.entries(cases)) {

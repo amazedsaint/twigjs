@@ -290,3 +290,6 @@ export type { DiscreteInterval, DiscreteDecision } from './discrete.js';
 
 export { compileRegret, verifyRegret } from './regret.js'
 export type { RegretDecision, RegretRow, RegretProof, RegretWitness } from './regret.js'
+
+export { compileExpectedLoss, verifyExpectedLoss } from './expected.js'
+export type { ExpectedRow, ExpectedDecision, ExpectedBand, ExpectedProof, ExpectedFailure, ErrorBudget } from './expected.js'

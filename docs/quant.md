@@ -67,7 +67,7 @@ In [this trading example](../examples/hedge-fees.ts) you hold at $0–1, reduce 
 
 ## Nine hedges and a year of rates
 
-Run `npm run cases -- quant` for all six scripts. Or run `npm run play`, open the [hedge calculator](http://127.0.0.1:8080/examples/playground/quant.html) and move the fee from $40 to $41.
+Run `npm run cases -- quant` for all eleven [finance examples](finance.md). Or run `npm run play`, open the [hedge calculator](http://127.0.0.1:8080/examples/playground/quant.html) and move the fee from $40 to $41.
 
 We took the 248 changes between consecutive [2025 Treasury observations](../examples/data/treasury.md). The positions are hypothetical. A one-basis-point rise costs $80 at two years or $120 at ten years. Each hedge lot removes half the corresponding exposure. We allow zero to two lots of each maturity, trying fewer two-year lots first, then fewer ten-year lots.
 
@@ -81,6 +81,8 @@ We took the 248 changes between consecutive [2025 Treasury observations](../exam
 At $25 per lot the worst day for regret was August 1. Yields fell 25 and 14 basis points respectively. The open book gained $3,680. The chosen hedge gained $1,950 after fees. **The $1,730 gap was a missed gain.**
 
 [The script](../examples/treasury-hedge.mjs) uses [nine extreme moves](quant-math.md#why-nine-shocks-can-replace-248) and checks every fee against all 248 moves. This shortcut depends on linear exposures. [An option spread](../examples/option-stress.ts) gives the wrong answer if you discard the middle price.
+
+Once you fix the nine positions, [three dates suffice](support.md) to preserve each hedge's worst regret. A different portfolio may need different dates. To see why a butterfly needs the price at its middle strike, [price the whole spread](expiry.md).
 
 ## Put a dollar limit on the loss
 
@@ -103,5 +105,7 @@ The fixed half hedge had $115 less worst-case regret. The rolling rule saved $1,
 To replay the same decisions, run `node examples/rolling-hedge.mjs`. The script builds the first schedule, then replaces one day at a time. It needed **21 builds for 188 windows**. A different date can produce the same worst gap. The script checks each updated proof against all 60 current dates. [How to update a window](api.md#rolling-scenarios)
 
 These windows overlap. One year of yield changes with assumed exposures says little about future returns. The model omits carry and actual bond pricing.
+
+If you carry yesterday's holdings forward, [run the trading replay](rebalance.md). That example charges a one-way fee on each lot that changes hands.
 
 [Replay output](../results/v0.5/rolling.json) · [API](api.md#quant) · [Proof](quant-math.md) · [Runtime costs](../BENCHMARKS.md#rolling-fees)

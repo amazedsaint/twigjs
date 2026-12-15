@@ -55,4 +55,10 @@ jobs:
             grep -Fq 'id="winner">2 ten-year lots<' "$RUNNER_TEMP/quant.html"
             grep -Fq 'id="regret">$1,730<' "$RUNNER_TEMP/quant.html"
             grep -Fq 'id="day">Aug 1, 2025<' "$RUNNER_TEMP/quant.html"
+            timeout 45s google-chrome --headless --disable-gpu --disable-background-networking \
+              --user-data-dir="$(mktemp -d)" --window-size="$width,940" \
+              --virtual-time-budget=2500 --dump-dom http://127.0.0.1:8080/examples/playground/protect.html > "$RUNNER_TEMP/protect.html"
+            grep -Fq 'id="winner">Shares<' "$RUNNER_TEMP/protect.html"
+            grep -Fq 'id="guarantee">Choice holds<' "$RUNNER_TEMP/protect.html"
+            grep -Fq 'id="premium">$1.20<' "$RUNNER_TEMP/protect.html"
           done

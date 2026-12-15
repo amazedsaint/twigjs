@@ -7,7 +7,7 @@ node examples/walk-or-bus.ts
 npm run cases -- robotics
 ```
 
-`npm run cases` runs the 23 programs grouped by topic below. `npm run examples` runs all 46. If you change the inputs, update the expected answers in the scripts too.
+`npm run cases` runs the 30 programs grouped by topic below. `npm run examples` runs all 53. If you change the inputs, update the expected answers in the scripts too.
 
 ## Start small
 
@@ -24,12 +24,17 @@ npm run cases -- robotics
 
 ## Run by topic
 
-### What does a hedge cost?
+### Options, portfolios and trading
 
-`npm run cases -- quant` · [Guide](../docs/quant.md) · [Treasury data](data/treasury.md)
+`npm run cases -- quant` · [Finance guide](../docs/finance.md) · [Treasury data](data/treasury.md)
 
 | File | Question |
 | --- | --- |
+| [protective-put.ts](protective-put.ts) | Can two errors together change whether the put is worth $1.18? |
+| [expiration.ts](expiration.ts) | Which closing prices matter for a call butterfly? |
+| [allocation.ts](allocation.ts) | When is it cheaper to keep the current allocation? |
+| [rebalance.mjs](rebalance.mjs) | Pay each time you change the holdings, then close the position. |
+| [treasury-support.mjs](treasury-support.mjs) | Which dates must a risk report include? |
 | [fx-invoice.ts](fx-invoice.ts) | Why does the choice change at a $667 fee or $201 of independent error? |
 | [hedge-fees.ts](hedge-fees.ts) | Why reduce at $2 and hold again at $4? |
 | [treasury-hedge.mjs](treasury-hedge.mjs) | Do nine extreme days give the same answer as all 248 moves? |
@@ -46,6 +51,7 @@ npm run cases -- robotics
 | [robot-shuttle.mjs](robot-shuttle.mjs) | Compare 45 and 50 heavy sets. Then try 47 to see the setting you missed. |
 | [robot-overshoot.mjs](robot-overshoot.mjs) | Limit travel past the stop to 10 mm. |
 | [robot-regret.mjs](robot-regret.mjs) | Compare runs to see why the switch moves from 41 to 44. |
+| [shuttle-mixture.mjs](shuttle-mixture.mjs) | How many jobs can switch from heavy to light before the gain changes? |
 | [robot-picking.ts](robot-picking.ts) | Add a second to the lift wait. Check both aisles. |
 | [robot-inspection.ts](robot-inspection.ts) | Reserve the usual dock. Row 2 still wins, at a new address. |
 
@@ -67,7 +73,7 @@ npm run cases -- robotics
 | `npm run cases -- web` | [Index a catalog](search-index.ts) or [send inventory changes](dashboard-refresh.ts) |
 | `npm run cases -- biology` | [Review penguin records](penguin-review.mjs) or [choose bird survey sites](bird-survey.ts) |
 | `npm run cases -- simulations` | [Space checkpoints](simulation-checkpoints.ts) or [schedule a parcel pickup](simulation-events.ts) |
-| `npm run cases -- business` | [Order sandwiches](inventory-order.ts) or [split deliveries](order-fulfillment.ts) |
+| `npm run cases -- business` | [Order sandwiches](inventory-order.ts) or [split deliveries](order-fulfillment.ts). [Try two Jev-style forecasts](jev-choice.mjs) |
 
 [Check the calculations](../docs/applications.md)
 
@@ -75,6 +81,7 @@ npm run cases -- robotics
 
 Run `npm run play` and open a local page.
 
+- [Protective put](http://127.0.0.1:8080/examples/playground/protect.html) · Try $1.18 with both changes.
 - [Hedges](http://127.0.0.1:8080/examples/playground/quant.html) · Move the fee from $40 to $41.
 - [Shuttle](http://127.0.0.1:8080/examples/playground/shuttle.html) · Click **Show the disagreement**.
 - [Penguins](http://127.0.0.1:8080/examples/playground/birds.html) · Compare records 110 and 112.

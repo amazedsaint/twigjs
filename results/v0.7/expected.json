@@ -1,0 +1,25 @@
+{
+  "node": "v24.24.0",
+  "arch": "x64",
+  "small": {
+    "seed": 30941771,
+    "menus": 5000,
+    "fees": 36255,
+    "distributions": 806937,
+    "bands": 6420,
+    "witnesses": 10994,
+    "certificates": 2223,
+    "unstable": 2777,
+    "forgeries": 12617
+  },
+  "billion": {
+    "seed": 123,
+    "total": 1000000000,
+    "radii": 65,
+    "moveBudgets": 135,
+    "errorBudgets": 4,
+    "checks": 35100,
+    "certificates": 11408,
+    "unstable": 23692
+  }
+}
