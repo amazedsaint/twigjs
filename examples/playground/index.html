@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Which quote wins? · TwigJS</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="data:,">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="30" height="30" fill="none" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M7 28L21 5M13 18l11-2M13 18L8 8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="21" cy="5" r="4"/><circle cx="24" cy="16" r="4"/><circle cx="8" cy="8" r="4"/>
+      </svg>
+      TwigJS
+    </div>
+    <span>Decision playground</span>
+    <button type="button" id="reset">Reset example</button>
+  </header>
+  <main>
+    <h1>Which quote wins?</h1>
+    <p class="lead">Two warehouses can ship the same spare part. One charges less up front.
+      The other packs it into a lighter box. Drag the freight rate to find the tipping point.</p>
+    <p id="loading" role="status">Loading TwigJS… If this message stays here, build the project and serve the repository over HTTP.</p>
+    <section class="workspace" hidden>
+      <div class="plot">
+        <div class="top">
+          <label for="rate">Freight rate</label>
+          <span class="rate-value"><output id="price" for="rate"></output> / kg</span>
+        </div>
+        <input id="rate" type="range" min="0" max="600" step="1" value="250">
+        <div class="range-labels" aria-hidden="true"><span>$0.00</span><span>$6.00</span></div>
+        <div class="legend">
+          <span class="box">Box · 4 kg</span>
+          <span class="compact">Compact · 2 kg</span>
+        </div>
+        <svg id="chart" viewBox="0 0 520 272" role="img" aria-label="Shipping costs by freight rate. Shading shows where the selected warehouse stays cheapest."></svg>
+        <p class="caption">The shaded range keeps the same winner. The dotted line marks today’s freight rate.</p>
+      </div>
+      <div class="answer">
+        <div class="eyebrow">Lowest shipping cost</div>
+        <div class="top" aria-live="polite">
+          <strong id="winner"></strong>
+          <span id="total"></span>
+        </div>
+        <p id="gap"></p>
+        <div class="explanation">
+          <div class="eyebrow">Winning range · per kg</div>
+          <div id="interval"></div>
+          <p id="next"></p>
+          <button type="button" id="jump"></button>
+        </div>
+        <div id="discount-block">
+          <label><input type="checkbox" id="discount"> Apply a $3 discount to Box</label>
+          <p>Change its flat fee and watch the boundary move.</p>
+        </div>
+      </div>
+    </section>
+    <section id="quotes" hidden>
+      <h2>How the quotes add up</h2>
+      <table>
+        <thead><tr><th>Warehouse</th><th>Flat fee</th><th>Freight</th><th>Total</th></tr></thead>
+        <tbody>
+          <tr><th class="box" scope="row">Box</th><td id="fee0"></td><td id="weight0"></td><td id="sum0"></td></tr>
+          <tr><th class="compact" scope="row">Compact</th><td id="fee1"></td><td id="weight1"></td><td id="sum1"></td></tr>
+        </tbody>
+      </table>
+      <p class="caption" id="tie"></p>
+      <details>
+        <summary>See the function TwigJS compiled</summary>
+        <p>The selector compares whole cents. TwigJS reads the loop and derives the exact winning intervals. The first call to <code>explain()</code> builds them immediately.</p>
+        <pre><code id="source"></code></pre>
+        <p><code>setRate()</code> changes the input. The discount calls <code>replace()</code> with a new list of bids, so the next explanation rebuilds this group.</p>
+        <p id="counts"></p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

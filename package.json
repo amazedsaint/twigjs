@@ -1,0 +1,47 @@
+{
+  "name": "@twigjs/decision",
+  "version": "0.2.0",
+  "description": "Find the exact input changes that switch the winner of a TypeScript ranking function.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "docs",
+    "NOTICE.md",
+    "examples"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/standalone.mjs",
+    "test": "node --test test/*.mjs",
+    "bench": "node bench/run.mjs",
+    "demo": "node examples/demo.ts",
+    "horizon": "node bench/horizon.mjs",
+    "examples": "node scripts/examples.mjs",
+    "check": "npm run build && tsc -p tsconfig.examples.json && npm test && npm run examples",
+    "play": "node scripts/play.mjs",
+    "bench:vector": "node bench/vector.mjs",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@tanstack/db-ivm": "0.2.0",
+    "acorn": "8.19.0"
+  },
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/amazedsaint/twigjs.git"
+  }
+}
