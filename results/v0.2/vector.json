@@ -1,0 +1,207 @@
+{
+  "node": "v22.23.4",
+  "arch": "arm64",
+  "groups": 1,
+  "rows": 256,
+  "updates": 2048,
+  "edits": 8,
+  "method": "milliseconds, fresh controller, warm process, all winner reads",
+  "trials": [
+    {
+      "jumps": false,
+      "seed": 40035,
+      "scan": 0.48384300000000025,
+      "compiled": 3.816297000000006,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 41,
+        "reuses": 2007,
+        "repairs": 8
+      }
+    },
+    {
+      "jumps": false,
+      "seed": 40676,
+      "compiled": 2.750081999999999,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 50,
+        "reuses": 1998,
+        "repairs": 8
+      },
+      "scan": 0.4608349999999959
+    },
+    {
+      "jumps": false,
+      "seed": 41317,
+      "scan": 0.4599230000000034,
+      "compiled": 2.132013999999998,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 92,
+        "reuses": 1956,
+        "repairs": 8
+      }
+    },
+    {
+      "jumps": false,
+      "seed": 41958,
+      "compiled": 1.7190519999999978,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 50,
+        "reuses": 1998,
+        "repairs": 8
+      },
+      "scan": 0.4619070000000036
+    },
+    {
+      "jumps": false,
+      "seed": 42599,
+      "scan": 0.45307499999999834,
+      "compiled": 1.9416609999999963,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 50,
+        "reuses": 1998,
+        "repairs": 8
+      }
+    },
+    {
+      "jumps": false,
+      "seed": 43240,
+      "compiled": 1.4732579999999942,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 9,
+        "reuses": 2039,
+        "repairs": 8
+      },
+      "scan": 0.46901100000000184
+    },
+    {
+      "jumps": false,
+      "seed": 43881,
+      "scan": 0.4528829999999999,
+      "compiled": 1.8448280000000068,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 9,
+        "reuses": 2039,
+        "repairs": 8
+      }
+    },
+    {
+      "jumps": true,
+      "seed": 40035,
+      "scan": 0.4980029999999971,
+      "compiled": 7.682001999999997,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 1750,
+        "reuses": 298,
+        "repairs": 8
+      }
+    },
+    {
+      "jumps": true,
+      "seed": 40676,
+      "compiled": 6.333241000000001,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 1369,
+        "reuses": 679,
+        "repairs": 8
+      },
+      "scan": 0.5010270000000077
+    },
+    {
+      "jumps": true,
+      "seed": 41317,
+      "scan": 0.48648299999999267,
+      "compiled": 7.053054000000003,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 1634,
+        "reuses": 414,
+        "repairs": 8
+      }
+    },
+    {
+      "jumps": true,
+      "seed": 41958,
+      "compiled": 6.4510819999999995,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 1626,
+        "reuses": 422,
+        "repairs": 8
+      },
+      "scan": 0.5130440000000078
+    },
+    {
+      "jumps": true,
+      "seed": 42599,
+      "scan": 0.5136350000000078,
+      "compiled": 7.044446000000008,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 1832,
+        "reuses": 216,
+        "repairs": 8
+      }
+    },
+    {
+      "jumps": true,
+      "seed": 43240,
+      "compiled": 7.038669999999996,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 1813,
+        "reuses": 235,
+        "repairs": 8
+      },
+      "scan": 0.49705900000000725
+    },
+    {
+      "jumps": true,
+      "seed": 43881,
+      "scan": 0.49352300000001037,
+      "compiled": 6.486411000000004,
+      "stats": {
+        "recognized": true,
+        "optimized": true,
+        "reason": null,
+        "scans": 1644,
+        "reuses": 404,
+        "repairs": 8
+      }
+    }
+  ]
+}

@@ -93,11 +93,13 @@ Use pure functions and immutable plain data. Pass a new group to `replace` when 
 
 | If you want to… | Start here |
 | --- | --- |
-| Compare monthly plans or choose an image layout | [Eleven runnable examples](examples/README.md) |
+| Compare monthly plans or choose an image layout | [Twelve runnable examples](examples/README.md) |
 | Read a whole table into a reusable buffer | [Bulk reads and the adaptive planner](docs/planner.md) |
 | Understand a rejected selector | [Supported syntax](docs/recognition.md) |
 | See a case where decimal arithmetic matters | [Dollars versus cents](examples/exact-money.ts) |
 | Decide whether this would save time | [What we measured](BENCHMARKS.md) |
+
+On the long pricing simulation, automatic discovery cut 581 ms to 129 ms. A handwritten lookup took 60 ms. The two-input version lost both of its timing comparisons, even when it served most reads from cache.
 
 The biggest reason to use TwigJS today is the explanation. If your loop runs once, keep the loop. For frequent queries, measure setup and edits along with reads. A hand-tuned index is a strong competitor when you already know the formula.
 

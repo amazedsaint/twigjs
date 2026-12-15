@@ -32,6 +32,7 @@ The gallery example uses a small bit of algebra. The squared distance from a lay
 | [Print shops](print-shops.ts) | Compare setup fees and per-copy prices in cents. Replace one paper size's quotes, then check both sizes. |
 | [Shipping tiers](shipping-tiers.ts) | Compare a 5 kg box with a 6 kg box. A handling fee changes at the boundary, so each tier gets its own domain. |
 | [Table activity](activity.ts) | Change how many products are visible as the order quantity rises. The script logs changes in the planner's behavior and checks each visible quote independently. |
+| [Render queue](bulk.ts) | Reuse a buffer for 120 clips and take a separate snapshot before changing the frame count. |
 
 A group is one list of alternatives. The winner is an index into that list. Use a fresh array with `replace` whenever the terms change. If the user also needs the total price, compute it at the current input even when the winning index stays the same.
 
