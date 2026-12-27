@@ -2,6 +2,8 @@
 
 [Build TwigJS](../README.md#quick-start) once. Run the examples below from the repository root.
 
+Looking for a particular document? Go to the [documentation map](#documentation-map).
+
 ## Wait for the bus or walk?
 
 Run `node examples/walk-or-bus.ts`.
@@ -66,3 +68,56 @@ That took 20,002 calls up front. For one shopper, compare two totals. To show ev
 | A server has more changes to send | [Inventory updates](dashboard.md), [compression](systems.md) or [incremental queries](dataflow.md) |
 
 [More worked examples](applications.md) · [All scripts](../examples/README.md) · [API](api.md) · [Unsupported formulas](recognition.md) · [Benchmarks](../BENCHMARKS.md)
+
+## Documentation map
+
+Every document in this repository. Paths are relative to this folder.
+
+### Start here
+
+- [Front page](../README.md): what TwigJS does, its main results and its limits.
+- This page: a bus, a jump in a price, and where to go with your own data.
+- [Notes on the examples](applications.md): short worked problems with their inputs and answers.
+- [Example index](../examples/README.md): one line for each runnable script.
+
+### Results and evidence
+
+- [Benchmarks](../BENCHMARKS.md): timings against simpler methods, including the ones that beat TwigJS.
+- [Raw results](../results/): recorded measurements in one folder per version, v0.2 to v0.8.
+- [Trading rules that learn from other rules](stocks.md): the stock backtest and the limit on adding layers.
+- [Where the stock prices came from](stock-data.md): sources, hashes and how to rebuild the later panel.
+- [Where the Treasury yields came from](../examples/data/treasury.md): source and conversion.
+- [PhysX and MuJoCo](robotics.md): why two simulators picked different gains, and what one tick changes.
+- [Rerun the simulators](../examples/isaac/README.md): how the shuttle data was recorded.
+- [GB10 measurements](gb10.md): when a depth frame is large enough for the GPU.
+
+### How the checks work
+
+These are written arguments and tests that run in JavaScript. There are no formal proofs.
+
+- [How to verify a hedge schedule](quant-math.md): what a regret certificate establishes, wrong quotes and reuse from one day to the next.
+- [Which days explain a hedge decision](support.md): the three necessary Treasury dates.
+- [What if a hedge becomes unavailable](menus.md): six dates that cover every menu, and why six is the minimum.
+- [How wrong could the probabilities be](expected.md): errors in probabilities and costs, taken together.
+- [When earlier observations stop mattering](history.md): the switching score as a clamp.
+- [How much a backtest has to remember](receipts.md): the bits needed to undo a block of changes.
+
+### Design and reference
+
+- [API](api.md): every function, its options and its limits.
+- [Why `intervals` returned `null`](recognition.md): which formulas TwigJS can read, and how to diagnose a refusal.
+- [Tables for rounded values](discrete.md): what to use when a cost isn't a straight line.
+- [Updating a table of quotes](planner.md): replace one group without rebuilding the rest.
+- [Several inputs at once](geometry.md): how far inputs can move before the choice changes.
+- [Incremental queries](dataflow.md): the TanStack DB IVM adapter.
+
+### Guides by subject
+
+- Finance: [overview](finance.md), [hedging an invoice](quant.md), [commissions and a butterfly](expiry.md), [rebalancing a portfolio](portfolio.md), [replaying a trading rule](rebalance.md), [why the same data can trigger another trade](convergence.md).
+- Forecasts: [Jev and TwigJS](jev.md).
+- Robots and devices: [warehouse shuttle](shuttle.md), [wrist IMU](imu.md), [CAN FD frames](can.md), [C firmware](firmware.md).
+- Servers: [CPU or GPU](processors.md), [inventory updates](dashboard.md), [compression](systems.md).
+
+### License
+
+- [Third-party notices](../NOTICE.md). No open-source license has been selected for TwigJS itself.

@@ -22,6 +22,8 @@ At gain 80 MuJoCo saved 54 ticks, exactly one per light set. We checked the 600 
 | 254 | 9.696508 | 9.661064 |
 | 255 | 9.370567 | 9.335653 |
 
+The velocities come from the simulators' own output. The CSV files store only settling ticks and peak overshoot. [Rerun the simulators](../examples/isaac/README.md) to see the velocity samples.
+
 At tick 253 both carriages were within 1 mm of the target. Only MuJoCo was under the 10 mm/s speed limit. [Changing that one duration](../test/shuttle-physics.mjs) from 254 to 253 in a copy of the PhysX data turned a 2-tick loss into a 52-tick win.
 
 ## How we measured settling time

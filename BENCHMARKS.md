@@ -48,6 +48,8 @@ Start with parsed data. Each trial includes constructing the plan and writing al
 | [18 feasible allocations](docs/portfolio.md#try-248-historical-moves), 501 fees | 0.211 ms, exhaustive | 0.290 ms, branch and bound |
 | 118,755 synthetic allocations, 51 fees | 6.52 ms, exhaustive | 1.94 ms, branch and bound |
 
+"Proof" and "verified" in this table mean the [check that runs in JavaScript](docs/quant-math.md#what-the-certificate-proves), not a formal proof.
+
 The dates explain a decision. Finding them costs more than computing the regrets directly. The fixed-menu audit supports different fee slopes in different scenarios. The all-menu audit uses the cheaper pairwise check available when each action has a single slope. It checks all pairs, then prices the original menu on six dates. Both direct Treasury loops take pairwise maxima before applying fees. The trading loop shares those maxima across all fees each day, tracks holdings separately for each fee and stops checking a candidate once it cannot win. Both methods pay the final exit.
 
 For this exact butterfly a handwritten formula wins at **0.0020 ms**. It already knows the maximum payout and the endpoints. Use it if that's your entire book.
